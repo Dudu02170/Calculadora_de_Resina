@@ -9,7 +9,7 @@
 - Entradas inválidas e resultados não representáveis não são salvos. Falha de escrita preserva lista anterior e informa erro/retry; leitura inválida bloqueia escrita para não sobrescrever dados antigos. Não apaga registros corrompidos automaticamente; reinício opcional exige confirmação e oferece cópia local.
 
 ## Como testar
-cd qa && npm install && npm test, com Node 22 e Chrome. São 67 Selenium (63 anteriores + quatro novos de renomeação). Estado/CI final no PR da funcionalidade. Asserções usam resultados numéricos de referência e o formulário real. localStorage real em Chrome isolado; injeção de erro de escrita somente no teste.
+cd qa && npm install && npm test, com Node 22 e Chrome. São 71 Selenium (67 anteriores + quatro novos de atualização manual). Estado/CI final no PR da funcionalidade. Asserções usam resultados numéricos de referência e o formulário real. localStorage real em Chrome isolado; injeção de erro de escrita somente no teste.
 
 ## Dependência e limites
 Parte de qa/test-automation, PR #1 ainda aberto. Revisar/integrar a suíte antes de retargetar a funcionalidade para main. Sem merge automático ou force-push, sem duplicar a suíte. Não há AGENTS.md no checkout ou ancestrais consultados.
@@ -63,3 +63,14 @@ Aceitação: persist usa a mesma conferência/lock das demais operações. Botõ
 Quatro regressões Selenium, total 67, com os 63 anteriores intactos: nome literal/trim, preservação/ordem/ID/formulário, comparação atualizada e refresh/restauração; cancelamento/vazio/61 caracteres/nome igual/limite de 60; quota simulada/retry; duas abas e espera sob Web Lock real, conflito e retry sem sobrescrever nome externo. UI, prompt, storage e lock reais no Chrome isolado; somente quota é simulada. Sintaxe/diff locais; evidência final no PR #2/Actions. Como testar: cd qa && npm install && npm test (Node 22 e Chrome).
 
 Limites: renomear não edita medidas/proporção, não sincroniza dispositivos nem resolve automaticamente versões concorrentes. Importar uma cópia antiga com mesmo ID e nome diferente continua recusando conflito, por decisão explícita de preservação. Outros navegadores e Tray pendentes; sem backend Java ou serviços novos.
+
+
+## Atualizar lista salva sem perder o cálculo em andamento
+
+Entrega: botão Atualizar lista salva relê somente a chave das simulações, usando o mesmo leitor/validador da abertura da página. Exibe inclusões/renomeações/remoções de outra aba sem recarregar a página nem escrever no armazenamento. Mantém medidas, proporção, modo, unidade, resultados atuais e nome do rascunho; atualiza opções da comparação e limpa tabela obsoleta. Não é atualização passiva nem sincronização entre dispositivos.
+
+Aceitação: lista válida atualiza a revisão conhecida para uma próxima gravação explícita; conteúdo inválido bloqueia escrita e oferece recuperação existente, sem reparar/apagar automaticamente. Remoção da chave mostra lista vazia, sem gravar uma substituta. Falha de leitura informa erro e permite tentar novamente; não oferece reinício quando a chave não foi lida. Durante leitura/importação ou gravação em espera o botão fica bloqueado pelo estado ocupado existente.
+
+Quatro regressões Selenium novas (71 no total): duas abas com inclusão/renomeação/remoção pela UI, comparação atualizada, campos preservados e próxima gravação sem perda; fixtures externas inválida/corrigida/chave removida e outra chave preservada; falha de leitura injetada/retry; Web Lock real e estado ocupado. Leituras manuais são monitoradas para confirmar zero setItem/removeItem/clear. Simulações e mudanças de outra aba usam storage real; somente falha de leitura é injetada. Os 67 cenários anteriores permanecem ativos. Resultado/logs finais no PR #2/Actions.
+
+Limites: leitura representa o instante do clique. Proteção de gravação existente continua exigindo nova tentativa se outra aba mudar depois. Sem garantia entre escritores que ignorem o protocolo, perfis/dispositivos ou Tray. Sem backend Java, serviços novos ou dados reais. Como testar: cd qa && npm install && npm test.

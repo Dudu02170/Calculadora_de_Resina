@@ -28,6 +28,8 @@ Resinas epóxi são misturadas em proporção (por exemplo, 2:1). O cliente info
 ## Salvar, restaurar e comparar simulações
 Preencha um cálculo válido e use **Salvar simulação atual**. O nome é opcional. A lista guarda até dez simulações no armazenamento local do navegador, incluindo formato/medidas/densidade ou proporção/quantidade/unidade. **Restaurar** preenche os campos do modo salvo e recalcula; **Renomear** muda somente o nome salvo (1 a 60 caracteres), sem duplicar o registro nem alterar os campos atuais; **Remover** exige confirmação. Em **Comparar simulações**, escolha dois registros diferentes do mesmo modo para ver entradas e resultados lado a lado. Componentes exigem a mesma unidade; não há conversão automática. Comparar não altera os campos atuais nem os registros salvos.
 
+**Atualizar lista salva** relê os registros deste navegador sem perder os campos ou o nome do cálculo em andamento. Use para buscar mudanças de outra aba; atualiza as opções e limpa a comparação anterior. A consulta não grava nem cria registros.
+
 Ao gravar por uma aba desatualizada, a lista mais recente é recarregada e uma nova tentativa é solicitada, preservando o formulário. Abas com suporte a bloqueio compartilham a fila de gravação; sem esse suporte, use uma única aba para salvar. Isso não protege contra alterações feitas por outros códigos que não seguem esse protocolo.
 
 **Baixar cópia local** solicita um arquivo com o conteúdo armazenado, inclusive se estiver inválido. Não corrige o arquivo. Quando a lista está inválida, **Reiniciar lista salva** permite começar vazia após confirmação; baixe a cópia antes. A ação mantém os campos atuais e as demais chaves do navegador, e recusa apagar se outra aba já tiver alterado os dados.

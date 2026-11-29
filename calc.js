@@ -153,7 +153,7 @@
   function savingState(active){
     saving=active;
     if($('save-sim')){$('save-sim').disabled=active;$('save-sim').textContent=active?'Salvando...':'Salvar simulação atual';}
-    document.querySelectorAll('[data-sim-remove],[data-sim-rename],#sim-export,#sim-reset,#sim-import,#sim-import-file').forEach(function(button){button.disabled=active;});
+    document.querySelectorAll('[data-sim-remove],[data-sim-rename],#sim-refresh,#sim-export,#sim-reset,#sim-import,#sim-import-file').forEach(function(button){button.disabled=active;});
   }
   function storageChanged(){
     loadSaved();
@@ -180,6 +180,11 @@
       localStorage.setItem(storageKey,raw);knownRaw=raw;
       simulations=next;renderSaved();feedback(message);
     });
+  }
+  function refreshSaved(){
+    if(saving)return;
+    loadSaved();
+    if(readable)feedback('Lista atualizada. Os campos atuais foram mantidos.');
   }
   function exportSaved(){
     if(saving)return;
@@ -271,6 +276,7 @@
       var locking=false;try{locking=!!(navigator.locks&&navigator.locks.request);}catch(error){}
       if(!locking&&$('sim-storage-note'))$('sim-storage-note').textContent='Neste navegador, use uma única aba para salvar simulações.';
     }
+    if($('sim-refresh'))$('sim-refresh').addEventListener('click',refreshSaved);
     if($('sim-export'))$('sim-export').addEventListener('click',exportSaved);
     if($('sim-reset'))$('sim-reset').addEventListener('click',resetSaved);
     if($('sim-import'))$('sim-import').addEventListener('click',importSaved);

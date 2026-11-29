@@ -514,3 +514,90 @@ scenario('renomeacao aguarda lock e nao sobrescreve nome alterado por outra aba'
   await renameTo(p,id,'Nome revisado QA');await p.waitText('#sim-feedback','Simulação renomeada');assert.deepEqual((await savedItems(p)).items,[{...external.items[0],name:'Nome revisado QA'}]);assert.deepEqual(await currentCalculation(p),fields);
  }finally{await p.driver.executeScript('if(window.__qaRenameRelease)window.__qaRenameRelease()');}
 });
+
+async function watchRefreshWrites(p){
+ await p.driver.executeScript(`window.__qaRefreshWrites=[];for(const method of ['setItem','removeItem','clear']){
+  const original=Storage.prototype[method];Storage.prototype[method]=function(...args){
+   if(this===localStorage)window.__qaRefreshWrites.push({method,args});return original.apply(this,args);
+  };
+ }`);
+}
+async function assertRefreshReadOnly(p,fields,name){
+ assert.deepEqual(await currentCalculation(p),fields);
+ assert.equal(await (await p.element('#sim-name')).getAttribute('value'),name);
+ assert.deepEqual(await p.driver.executeScript('return window.__qaRefreshWrites'),[]);
+}
+scenario('atualizar lista busca inclusao renomeacao e remocao externas sem perder rascunho',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Primeira QA',10);await clickSave(p);await prepareProject(p,'Segunda QA',20);await clickSave(p);
+ const a=await p.driver.getWindowHandle(),[second,first]=(await savedItems(p)).items;
+ await chooseComparison(p,first.id,second.id);assert.equal((await comparisonRows(p)).length,4);
+ await p.click('label[for="calc-mode-comp"]');await inputs(p,{'comp-ra':3,'comp-rb':1,'comp-total':400});
+ await p.click('label[for="calc-mode-uso"]');await prepareProject(p,'Rascunho QA',30);
+ const fields=await currentCalculation(p);
+ await p.driver.switchTo().newWindow('tab');await p.open('/calc.html');
+ await renameTo(p,first.id,'Primeira externa QA');await p.click('[data-sim-remove="'+second.id+'"]');await p.alert(/Remover a simulação/);await waitSaveIdle(p);
+ await prepareProject(p,'Terceira externa QA',40);await clickSave(p);const external=await savedItems(p);
+ await p.driver.switchTo().window(a);await watchRefreshWrites(p);
+ await p.click('#sim-refresh');await p.waitText('#sim-feedback','Lista atualizada');
+ assert.deepEqual(await savedItems(p),external);await assertRefreshReadOnly(p,fields,'Rascunho QA');
+ const names=await p.driver.findElements(By.css('#sim-list strong'));
+ assert.deepEqual(await Promise.all(names.map(e=>e.getText())),['Terceira externa QA','Primeira externa QA']);
+ assert.deepEqual(await comparisonRows(p),[]);
+ assert.equal(await (await p.element('#compare-first')).getAttribute('value'),first.id);
+ assert.equal(await (await p.element('#compare-second')).getAttribute('value'),'');
+ await chooseComparison(p,first.id,external.items[0].id);await p.waitText('#compare-result','Primeira externa QA');
+ await assertRefreshReadOnly(p,fields,'Rascunho QA');
+ // A leitura atualiza também a revisão conhecida: a próxima gravação pode acrescentar sem sobrescrever.
+ await clickSave(p);await p.waitText('#sim-feedback','Simulação salva');
+ const saved=await savedItems(p);assert.equal(saved.items.length,3);assert.deepEqual(saved.items.slice(1),external.items);
+ assert.equal(saved.items[0].name,'Rascunho QA');
+});
+scenario('atualizar lista detecta dado invalido recuperacao externa e chave removida sem escrever',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Original QA',10);await clickSave(p);
+ const a=await p.driver.getWindowHandle(),raw=await p.driver.executeScript('return localStorage.getItem(arguments[0])',storageKey);
+ await prepareProject(p,'Rascunho QA',30);const fields=await currentCalculation(p);
+ await p.driver.executeScript('localStorage.setItem("qa.refresh.other","preservar")');
+ await p.driver.switchTo().newWindow('tab');await p.open('/calc.html');const b=await p.driver.getWindowHandle();
+ await p.driver.executeScript('localStorage.setItem(arguments[0],"{invalido QA")',storageKey);
+ await p.driver.switchTo().window(a);await watchRefreshWrites(p);await p.click('#sim-refresh');
+ await p.waitText('#sim-feedback','Os dados armazenados não foram alterados');
+ assert.equal(await p.driver.executeScript('return document.getElementById("sim-reset").hidden'),false);
+ assert.equal((await p.driver.findElements(By.css('[data-sim-restore]'))).length,0);
+ await assertRefreshReadOnly(p,fields,'Rascunho QA');
+ await p.driver.switchTo().window(b);await p.driver.executeScript('localStorage.setItem(arguments[0],arguments[1])',storageKey,raw);
+ await p.driver.switchTo().window(a);await p.click('#sim-refresh');await p.waitText('#sim-feedback','Lista atualizada');
+ assert.equal(await p.text('#sim-list strong'),'Original QA');assert.equal(await p.driver.executeScript('return document.getElementById("sim-reset").hidden'),true);
+ await p.driver.switchTo().window(b);await p.driver.executeScript('localStorage.removeItem(arguments[0])',storageKey);
+ await p.driver.switchTo().window(a);await p.click('#sim-refresh');await p.waitText('#sim-list','Nenhuma simulação salva.');
+ assert.equal(await savedItems(p),null);assert.equal(await p.driver.executeScript('return localStorage.getItem("qa.refresh.other")'),'preservar');
+ await assertRefreshReadOnly(p,fields,'Rascunho QA');
+});
+scenario('erro de leitura ao atualizar lista preserva dados e permite tentar novamente',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Original QA',10);await clickSave(p);const original=await savedItems(p);
+ await prepareProject(p,'Rascunho QA',30);const fields=await currentCalculation(p);await watchRefreshWrites(p);
+ await p.driver.executeScript(`window.__qaRefreshGetItem=Storage.prototype.getItem;const protectedKey=arguments[0];Storage.prototype.getItem=function(key){
+  if(this===localStorage&&key===protectedKey)throw new DOMException('QA leitura','SecurityError');
+  return window.__qaRefreshGetItem.apply(this,arguments);
+ };`,storageKey);
+ // A falha simulada se limita à chave da calculadora.
+ await p.click('#sim-refresh');await p.waitText('#sim-feedback','Os dados armazenados não foram alterados');
+ assert.equal(await p.driver.executeScript('return document.getElementById("sim-reset").hidden'),true);
+ await assertRefreshReadOnly(p,fields,'Rascunho QA');
+ await p.driver.executeScript('Storage.prototype.getItem=window.__qaRefreshGetItem');
+ await p.click('#sim-refresh');await p.waitText('#sim-feedback','Lista atualizada');assert.deepEqual(await savedItems(p),original);
+ await assertRefreshReadOnly(p,fields,'Rascunho QA');
+});
+scenario('atualizar lista fica bloqueado durante gravacao sob lock real',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Escrita QA',10);
+ await p.driver.executeScript('navigator.locks.request(arguments[0],()=>new Promise(resolve=>{window.__qaRefreshRelease=resolve}))',storageKey);
+ await p.driver.wait(()=>p.driver.executeScript('return typeof window.__qaRefreshRelease==="function"'),10000);
+ try{
+  await p.click('#save-sim');await p.waitText('#save-sim','Salvando...');
+  assert.equal(await (await p.element('#sim-refresh')).isEnabled(),false);assert.equal(await savedItems(p),null);
+  await p.driver.executeScript('window.__qaRefreshRelease()');await waitSaveIdle(p);
+  assert.equal(await (await p.element('#sim-refresh')).isEnabled(),true);
+  const raw=await savedItems(p),fields=await currentCalculation(p);await watchRefreshWrites(p);
+  await p.click('#sim-refresh');await p.waitText('#sim-feedback','Lista atualizada');assert.deepEqual(await savedItems(p),raw);
+  await assertRefreshReadOnly(p,fields,'Escrita QA');
+ }finally{await p.driver.executeScript('if(window.__qaRefreshRelease)window.__qaRefreshRelease()');}
+});
