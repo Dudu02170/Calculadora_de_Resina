@@ -46,3 +46,6 @@ Regressões usam prompt real do navegador: texto literal/trim, ID/ordem/outro re
 
 
 Atualização manual da lista: quatro cenários Selenium adicionais, total 71, cobrem alterações entre abas sem perda de rascunho, lista inválida/corrigida/removida, falha de leitura/retry e bloqueio sob Web Lock real. Monitora zero gravações durante Atualizar lista salva. Os 67 anteriores permanecem; servidor/fixture/dependências não mudam. Storage/abas/lock reais em Chrome isolado; somente falha de leitura é simulada. Não valida Tray ou outros navegadores.
+
+## Atualizar as entradas do registro
+Total vigente: 75 Selenium (71 anteriores + quatro novos). Atualizar com cálculo atual preserva identidade/nome/ordem, mantém rascunho e substitui só entradas após confirmação, no mesmo modo. Casos: lista cheia com comparação/refresh/restauração e massa independente; componentes com nova proporção/total/unidade; rejeições/cancelamento/entradas iguais e quota/retry; conflito entre abas sob lock real e retry. Sem alteração no servidor ou fixture; somente quota injetada. Limites em CONTINUITY.md; CI/JUnit no PR #2.

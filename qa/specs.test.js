@@ -601,3 +601,54 @@ scenario('atualizar lista fica bloqueado durante gravacao sob lock real',async p
   await assertRefreshReadOnly(p,fields,'Escrita QA');
  }finally{await p.driver.executeScript('if(window.__qaRefreshRelease)window.__qaRefreshRelease()');}
 });
+
+async function updateCurrent(p,id){
+ await p.click('[data-sim-update="'+id+'"]');await p.alert(/Atualizar a simulação/);await waitSaveIdle(p);
+}
+scenario('atualiza entradas de uso na lista cheia sem duplicar nem alterar nome ordem e rascunho',async p=>{
+ await p.open('/calc.html');const items=Array.from({length:10},(_,i)=>importItem('update-'+i,'Molde '+i+' QA'));
+ await chooseCopy(p,copyPayload(items));await importChosen(p,10);await chooseComparison(p,items[0].id,items[1].id);
+ await p.click('label[for="calc-shape-rcoat"]');await inputs(p,{'rcoat-l':20,'rcoat-w':10,'rcoat-t':5,'uso-density':1.2});await p.fill('#sim-name','Rascunho mantido QA');
+ const fields=await currentCalculation(p),expected={...items[0],snapshot:{mode:'uso',shape:'calc-shape-rcoat',values:[20,10,5],density:1.2}};
+ await updateCurrent(p,items[0].id);await p.waitText('#sim-feedback','Simulação atualizada');
+ assert.deepEqual((await savedItems(p)).items,[expected,...items.slice(1)]);assert.deepEqual(await currentCalculation(p),fields);
+ assert.equal(await (await p.element('#sim-name')).getAttribute('value'),'Rascunho mantido QA');assert.deepEqual(await comparisonRows(p),[]);
+ await p.click('#compare-sim');await p.waitText('#compare-result','0,120 kg');
+ await p.driver.navigate().refresh();await p.click('[data-sim-restore="'+items[0].id+'"]');await p.waitText('#uso-result-value','0,120');
+ assert.equal(await (await p.element('#sim-name')).getAttribute('value'),items[0].name);
+});
+scenario('atualiza proporcao total e unidade dos componentes preservando o outro modo',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Uso QA',20);await clickSave(p);
+ await p.click('label[for="calc-mode-comp"]');await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':300});await p.fill('#sim-name','Mistura QA');await clickSave(p);
+ const before=await savedItems(p),[comp,uso]=before.items;
+ await inputs(p,{'comp-ra':3,'comp-rb':1,'comp-total':4});await p.select('#comp-unit','kg');await p.fill('#sim-name','Outro rascunho QA');const fields=await currentCalculation(p);
+ const expected={...comp,snapshot:{mode:'comp',a:3,b:1,total:4,unit:'kg'}};
+ await updateCurrent(p,comp.id);await p.waitText('#sim-feedback','Simulação atualizada');assert.deepEqual((await savedItems(p)).items,[expected,uso]);assert.deepEqual(await currentCalculation(p),fields);
+ await p.driver.navigate().refresh();await p.click('[data-sim-restore="'+comp.id+'"]');await p.waitText('#comp-result','3,000 kg');await p.waitText('#comp-result','1,000 kg');
+ assert.deepEqual((await savedItems(p)).items,[expected,uso]);
+});
+scenario('atualizacao recusa modo diferente invalido cancelamento e falha de escrita permite retry',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Original QA',10);await clickSave(p);const id=(await savedItems(p)).items[0].id;
+ const raw=await p.driver.executeScript('return localStorage.getItem(arguments[0])',storageKey);
+ await p.click('[data-sim-update]');await p.waitText('#sim-feedback','Cálculo mantido');assert.equal(await p.driver.executeScript('return localStorage.getItem(arguments[0])',storageKey),raw);
+ await p.click('label[for="calc-mode-comp"]');await p.fill('#comp-total',300);await p.click('[data-sim-update]');await p.waitText('#sim-feedback','mesmo modo');assert.equal(await p.driver.executeScript('return localStorage.getItem(arguments[0])',storageKey),raw);
+ await p.click('label[for="calc-mode-uso"]');await p.fill('#rc-l',0);await p.click('[data-sim-update]');await p.waitText('#sim-feedback','Preencha valores válidos');assert.equal(await p.driver.executeScript('return localStorage.getItem(arguments[0])',storageKey),raw);
+ await prepareProject(p,'Rascunho QA',30);const fields=await currentCalculation(p);
+ await p.click('[data-sim-update]');await (await p.driver.wait(until.alertIsPresent(),10000)).dismiss();await p.waitText('#sim-feedback','Atualização cancelada');await assertLocalUnchanged(p,raw,fields);
+ await p.driver.executeScript('window.__qaUpdateSetItem=Storage.prototype.setItem;Storage.prototype.setItem=function(){throw new DOMException("QA quota","QuotaExceededError")}');
+ await updateCurrent(p,id);await p.waitText('#sim-feedback','Não foi possível salvar');await assertLocalUnchanged(p,raw,fields);
+ await p.driver.executeScript('Storage.prototype.setItem=window.__qaUpdateSetItem');await updateCurrent(p,id);await p.waitText('#sim-feedback','Simulação atualizada');
+ assert.deepEqual((await savedItems(p)).items[0].snapshot.values,[30,10,1]);assert.deepEqual(await currentCalculation(p),fields);
+});
+scenario('atualizacao aguarda lock real e recusa sobrescrever alteracao externa',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Original QA',10);await clickSave(p);const a=await p.driver.getWindowHandle(),id=(await savedItems(p)).items[0].id;
+ await prepareProject(p,'Rascunho A QA',30);const fields=await currentCalculation(p);
+ await p.driver.switchTo().newWindow('tab');await p.open('/calc.html');await prepareProject(p,'Rascunho B QA',20);await updateCurrent(p,id);await p.waitText('#sim-feedback','Simulação atualizada');const external=await savedItems(p);
+ await p.driver.switchTo().window(a);await p.driver.executeScript('navigator.locks.request(arguments[0],()=>new Promise(resolve=>{window.__qaUpdateRelease=resolve}))',storageKey);await p.driver.wait(()=>p.driver.executeScript('return typeof window.__qaUpdateRelease==="function"'),10000);
+ try{
+  await p.click('[data-sim-update]');await p.alert(/Atualizar a simulação/);await p.waitText('#save-sim','Salvando...');
+  assert.equal(await (await p.element('[data-sim-update]')).isEnabled(),false);assert.deepEqual(await savedItems(p),external);
+  await p.driver.executeScript('window.__qaUpdateRelease()');await waitSaveIdle(p);await p.waitText('#sim-feedback','alterada em outra aba');assert.deepEqual(await savedItems(p),external);assert.deepEqual(await currentCalculation(p),fields);
+  await updateCurrent(p,id);await p.waitText('#sim-feedback','Simulação atualizada');assert.deepEqual((await savedItems(p)).items,[{...external.items[0],snapshot:{...external.items[0].snapshot,values:[30,10,1]}}]);assert.deepEqual(await currentCalculation(p),fields);
+ }finally{await p.driver.executeScript('if(window.__qaUpdateRelease)window.__qaUpdateRelease()');}
+});
