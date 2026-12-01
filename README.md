@@ -77,3 +77,5 @@ HTML · CSS · JavaScript · Twig (tema Tray)
 ## Autor
 
 **Eduardo Consul** · [LinkedIn](https://www.linkedin.com/in/eduardo-consul/) · [GitHub](https://github.com/Dudu02170)
+
+A divisão dos componentes aceita proporções equivalentes com valores muito grandes ou pequenos quando as quantidades finais são representáveis. Mantém a precisão visual existente e recusa componentes nulos, não positivos ou não finitos; os cálculos usam a precisão numérica do navegador.

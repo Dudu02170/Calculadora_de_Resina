@@ -30,8 +30,16 @@
     var kg=vol*density/1000;return positive(kg)?kg:null;
   }
   function components(a,b,total){
-    if(![a,b,total].every(positive)||!positive(a+b))return null;
-    var amtA=(total*a)/(a+b),amtB=total-amtA,pA=a/(a+b)*100;
+    if(![a,b,total].every(positive))return null;
+    var sum=a+b,amtA=(total*a)/sum,pA=a/sum*100;
+    // Reescala apenas se a soma/produto intermediário estourou ou zerou.
+    // Mantém o caminho anterior quando ele já produz um valor representável.
+    if(!positive(sum)||!positive(amtA)){
+      var scale=Math.max(a,b),scaledA=a/scale,scaledB=b/scale;
+      var shareA=scaledA/(scaledA+scaledB);
+      amtA=total*shareA;pA=shareA*100;
+    }
+    var amtB=total-amtA;
     return [amtA,amtB].every(positive)?{a:amtA,b:amtB,pA:pA,pB:100-pA}:null;
   }
   function snapshot(mode){

@@ -9,7 +9,7 @@
 - Entradas inválidas e resultados não representáveis não são salvos. Falha de escrita preserva lista anterior e informa erro/retry; leitura inválida bloqueia escrita para não sobrescrever dados antigos. Não apaga registros corrompidos automaticamente; reinício opcional exige confirmação e oferece cópia local.
 
 ## Como testar
-cd qa && npm install && npm test, com Node 22 e Chrome. São 75 Selenium (71 anteriores + quatro novos de atualização das entradas salvas). Estado/CI final no PR da funcionalidade. Asserções usam resultados numéricos de referência e o formulário real. localStorage real em Chrome isolado; injeção de erro de escrita somente no teste.
+cd qa && npm install && npm test, com Node 22 e Chrome. São 78 Selenium (75 anteriores + três novos de estabilidade numérica dos componentes). Estado/CI final no PR da funcionalidade. Asserções usam resultados numéricos de referência e o formulário real. localStorage real em Chrome isolado; injeção de erro de escrita somente no teste.
 
 ## Dependência e limites
 Parte de qa/test-automation, PR #1 ainda aberto. Revisar/integrar a suíte antes de retargetar a funcionalidade para main. Sem merge automático ou force-push, sem duplicar a suíte. Não há AGENTS.md no checkout ou ancestrais consultados.
@@ -79,3 +79,8 @@ Limites: leitura representa o instante do clique. Proteção de gravação exist
 Botão Atualizar com cálculo atual substitui somente snapshot do registro após confirmação explícita, mantendo ID/nome/ordem/quantidade e todos os campos do rascunho. Exige modo igual e cálculo válido; entradas idênticas não gravam. Pode alterar formato/densidade ou proporção/total/unidade no mesmo modo. Funciona com dez registros, sem criar espaço por exclusão. Atualiza opções e limpa comparação antiga pelo render existente.
 
 Aceitação: uso/revestimento e componentes restauram/recalculam os valores novos após refresh; outro registro e modo em edição preservados; cancelamento/modo diferente/valor inválido/entradas idênticas não gravam; quota permite retry sem perda; duas abas com Web Lock real recusam versão antiga e permitem retry explícito. Ação bloqueada no estado ocupado existente e usa persist sem protocolo novo. Quatro cenários novos, total 75; os 71 anteriores mantidos. Somente quota simulada; UI/diálogos/storage/lock reais no Chrome isolado. Não valida outros escritores, dispositivos, navegadores, file:// ou Tray. Sem backend Java/dependência/serviço novo ou dado real. Resultado/logs finais no PR #2/Actions.
+
+## QA-CALC-002 — intermediários numéricos dos componentes
+Reconfirmado: proporções equivalentes a 1:1 e 3:1 eram recusadas quando a soma/produto intermediário transbordava; produto muito pequeno também podia zerar antes da divisão. O cálculo agora reescala a proporção apenas nesse caminho, mantendo a aritmética anterior para resultados já válidos. B continua sendo total menos A e ambos devem ser positivos e finitos.
+
+Aceitação: proporção 1e308:1e308 funciona nas três unidades; 3e307:1e307 com total 400 calcula 300/100 e pode salvar, comparar e restaurar; 1e-200:1e-200 com total 1e-200 permanece positivo internamente; divisão de 5e-324 igualmente continua recusada. Três cenários Selenium novos, 78 no total, sem alterar asserções anteriores. Não muda precisão de exibição, conversão de unidades, schema, armazenamento ou protocolos. Continua usando Number binário, sem garantia de precisão arbitrária. UI/storage reais em Chrome isolado; sem backend Java ou integração Tray.

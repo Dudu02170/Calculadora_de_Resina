@@ -49,3 +49,6 @@ Atualização manual da lista: quatro cenários Selenium adicionais, total 71, c
 
 ## Atualizar as entradas do registro
 Total vigente: 75 Selenium (71 anteriores + quatro novos). Atualizar com cálculo atual preserva identidade/nome/ordem, mantém rascunho e substitui só entradas após confirmação, no mesmo modo. Casos: lista cheia com comparação/refresh/restauração e massa independente; componentes com nova proporção/total/unidade; rejeições/cancelamento/entradas iguais e quota/retry; conflito entre abas sob lock real e retry. Sem alteração no servidor ou fixture; somente quota injetada. Limites em CONTINUITY.md; CI/JUnit no PR #2.
+
+## Estabilidade numérica dos componentes
+Total vigente: 78 Selenium (75 anteriores + três novos). Cobrem soma/produto intermediário grande, produto pequeno representável, três unidades, salvar/comparar/restaurar e rejeição de resultado não representável sem alterar registros. A precisão visual existente é preservada, inclusive arredondamento de quantidades muito pequenas. Sem alterações de fixture, dependências ou asserções anteriores. Critérios e limites em CONTINUITY.md; resultados reais no PR #2.

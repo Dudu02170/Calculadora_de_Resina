@@ -652,3 +652,41 @@ scenario('atualizacao aguarda lock real e recusa sobrescrever alteracao externa'
   await updateCurrent(p,id);await p.waitText('#sim-feedback','Simulação atualizada');assert.deepEqual((await savedItems(p)).items,[{...external.items[0],snapshot:{...external.items[0].snapshot,values:[30,10,1]}}]);assert.deepEqual(await currentCalculation(p),fields);
  }finally{await p.driver.executeScript('if(window.__qaUpdateRelease)window.__qaUpdateRelease()');}
 });
+
+async function componentAmounts(p){
+ const amounts=await p.driver.findElements(By.css('#comp-result .calc-amt'));return Promise.all(amounts.map(e=>e.getText()));
+}
+scenario('proporcoes grandes equivalentes a um para um calculam nas tres unidades',async p=>{
+ await p.open('/calc.html');await p.click('label[for="calc-mode-comp"]');
+ for(const [unit,total,expected] of [['g',300,'150,0 g'],['ml',400,'200,0 ml'],['kg',3,'1,500 kg']]){
+  await inputs(p,{'comp-ra':'1e308','comp-rb':'1e308','comp-total':total});await p.select('#comp-unit',unit);
+  assert.deepEqual(await componentAmounts(p),[expected+' (50.0%)',expected+' (50.0%)']);
+  await p.waitText('#comp-result','Total A + B');assert.equal(await savedItems(p),null);
+ }
+});
+scenario('proporcao com produto intermediario grande salva restaura e compara resultados equivalentes',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Molde mantido QA',10);await p.click('label[for="calc-mode-comp"]');
+ await inputs(p,{'comp-ra':'3e307','comp-rb':'1e307','comp-total':400});await saveNamed(p,'Escala grande QA');
+ const big=(await savedItems(p)).items[0];assert.deepEqual(big.snapshot,{mode:'comp',a:3e307,b:1e307,total:400,unit:'g'});
+ assert.deepEqual(await componentAmounts(p),['300,0 g (75.0%)','100,0 g (25.0%)']);
+ await inputs(p,{'comp-ra':3,'comp-rb':1,'comp-total':400});await saveNamed(p,'Escala normal QA');
+ const before=await savedItems(p),fields=await currentCalculation(p),normal=before.items[0];
+ await chooseComparison(p,big.id,normal.id);
+ assert.deepEqual((await comparisonRows(p)).slice(1),[['Total','400,0 g','400,0 g'],['Componente A','300,0 g','300,0 g'],['Componente B','100,0 g','100,0 g']]);
+ assert.deepEqual(await savedItems(p),before);assert.deepEqual(await currentCalculation(p),fields);
+ await p.driver.navigate().refresh();assert.deepEqual(await savedItems(p),before);await p.click('[data-sim-restore="'+big.id+'"]');
+ assert.deepEqual(await componentAmounts(p),['300,0 g (75.0%)','100,0 g (25.0%)']);
+ assert.equal(Number(await (await p.element('#comp-ra')).getAttribute('value')),3e307);
+ assert.equal(Number(await (await p.element('#comp-rb')).getAttribute('value')),1e307);
+});
+scenario('intermediario pequeno representavel calcula mas resultado nao representavel continua recusado',async p=>{
+ await p.open('/calc.html');await p.click('label[for="calc-mode-comp"]');
+ await inputs(p,{'comp-ra':'1e-200','comp-rb':'1e-200','comp-total':'1e-200'});
+ // Valores positivos abaixo da precisão de exibição continuam arredondados pela UI existente.
+ assert.deepEqual(await componentAmounts(p),['0,0 g (50.0%)','0,0 g (50.0%)']);await saveNamed(p,'Escala pequena QA');
+ const before=await savedItems(p);assert.deepEqual(before.items[0].snapshot,{mode:'comp',a:1e-200,b:1e-200,total:1e-200,unit:'g'});
+ await inputs(p,{'comp-ra':1,'comp-rb':1,'comp-total':'5e-324'});await p.waitText('#comp-result','Preencha a proporção');
+ await clickSave(p);await p.waitText('#sim-feedback','Preencha valores válidos');assert.deepEqual(await savedItems(p),before);
+ await p.fill('#comp-total',300);assert.deepEqual(await componentAmounts(p),['150,0 g (50.0%)','150,0 g (50.0%)']);
+ assert.deepEqual(await savedItems(p),before);
+});
