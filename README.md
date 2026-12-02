@@ -79,3 +79,5 @@ HTML · CSS · JavaScript · Twig (tema Tray)
 **Eduardo Consul** · [LinkedIn](https://www.linkedin.com/in/eduardo-consul/) · [GitHub](https://github.com/Dudu02170)
 
 A divisão dos componentes aceita proporções equivalentes com valores muito grandes ou pequenos quando as quantidades finais são representáveis. Mantém a precisão visual existente e recusa componentes nulos, não positivos ou não finitos; os cálculos usam a precisão numérica do navegador.
+
+O campo de densidade inicia em 1,1 g/ml. Para calcular, salvar ou atualizar uma simulação de uso, informe densidade positiva e finita; vazio, zero ou negativo deixam o resultado sem massa e preservam os registros anteriores. O modo de componentes não depende desse campo.

@@ -52,3 +52,6 @@ Total vigente: 75 Selenium (71 anteriores + quatro novos). Atualizar com cálcul
 
 ## Estabilidade numérica dos componentes
 Total vigente: 78 Selenium (75 anteriores + três novos). Cobrem soma/produto intermediário grande, produto pequeno representável, três unidades, salvar/comparar/restaurar e rejeição de resultado não representável sem alterar registros. A precisão visual existente é preservada, inclusive arredondamento de quantidades muito pequenas. Sem alterações de fixture, dependências ou asserções anteriores. Critérios e limites em CONTINUITY.md; resultados reais no PR #2.
+
+## Densidade explicitamente válida
+QA-CALC-003: total vigente 81 Selenium (78 anteriores + três novos). Zero nos seis formatos, negativo e vazio não assumem densidade padrão; impedem cálculo/salvamento/atualização sem perder registro ou rascunho. Correção válida restaura resultado/valor salvo; componentes continuam independentes. O padrão inicial 1,1 permanece. Campos vazios usam Backspace nativo para disparar input, sem mudar suporte/asserções anteriores. Fixtures, dependências e schema intactos. Critérios/limites em CONTINUITY.md; resultado final no PR #2/Actions.

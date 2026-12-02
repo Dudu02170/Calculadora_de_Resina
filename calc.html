@@ -130,10 +130,11 @@
       </div>
 
       <div class="density-row">
-        <label>Densidade da resina</label>
-        <input type="number" class="uso-in" id="uso-density" value="1.1" step="0.01" min="0.5" max="2.5">
+        <label for="uso-density">Densidade da resina</label>
+        <input type="number" class="uso-in" id="uso-density" value="1.1" step="0.01" min="0.5" max="2.5" aria-describedby="density-help">
         <span class="unt">g/ml</span>
       </div>
+      <p id="density-help" class="info-box">Informe uma densidade positiva. Campo vazio, zero ou negativo não calcula nem salva a simulação de uso.</p>
       <div class="info-box">Epóxi: 1,1 g/ml &nbsp;|&nbsp; Poliuretano: 1,0–1,2 g/ml &nbsp;|&nbsp; Poliéster: 1,2 g/ml</div>
     </div>
 

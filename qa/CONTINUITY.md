@@ -9,7 +9,7 @@
 - Entradas inválidas e resultados não representáveis não são salvos. Falha de escrita preserva lista anterior e informa erro/retry; leitura inválida bloqueia escrita para não sobrescrever dados antigos. Não apaga registros corrompidos automaticamente; reinício opcional exige confirmação e oferece cópia local.
 
 ## Como testar
-cd qa && npm install && npm test, com Node 22 e Chrome. São 78 Selenium (75 anteriores + três novos de estabilidade numérica dos componentes). Estado/CI final no PR da funcionalidade. Asserções usam resultados numéricos de referência e o formulário real. localStorage real em Chrome isolado; injeção de erro de escrita somente no teste.
+cd qa && npm install && npm test, com Node 22 e Chrome. São 81 Selenium (78 anteriores + três novos de validação explícita da densidade). Estado/CI final no PR da funcionalidade. Asserções usam resultados numéricos de referência e o formulário real. localStorage real em Chrome isolado; injeção de erro de escrita somente no teste.
 
 ## Dependência e limites
 Parte de qa/test-automation, PR #1 ainda aberto. Revisar/integrar a suíte antes de retargetar a funcionalidade para main. Sem merge automático ou force-push, sem duplicar a suíte. Não há AGENTS.md no checkout ou ancestrais consultados.
@@ -84,3 +84,12 @@ Aceitação: uso/revestimento e componentes restauram/recalculam os valores novo
 Reconfirmado: proporções equivalentes a 1:1 e 3:1 eram recusadas quando a soma/produto intermediário transbordava; produto muito pequeno também podia zerar antes da divisão. O cálculo agora reescala a proporção apenas nesse caminho, mantendo a aritmética anterior para resultados já válidos. B continua sendo total menos A e ambos devem ser positivos e finitos.
 
 Aceitação: proporção 1e308:1e308 funciona nas três unidades; 3e307:1e307 com total 400 calcula 300/100 e pode salvar, comparar e restaurar; 1e-200:1e-200 com total 1e-200 permanece positivo internamente; divisão de 5e-324 igualmente continua recusada. Três cenários Selenium novos, 78 no total, sem alterar asserções anteriores. Não muda precisão de exibição, conversão de unidades, schema, armazenamento ou protocolos. Continua usando Number binário, sem garantia de precisão arbitrária. UI/storage reais em Chrome isolado; sem backend Java ou integração Tray.
+
+## QA-CALC-003 — Densidade inválida substituída silenciosamente por 1,1
+Reconfirmado em 18d7a62: snapshot de uso trocava NaN/zero/negativo por 1,1. Assim apagar ou invalidar a densidade mantinha uma massa calculada e permitia salvar/atualizar entradas com valor diferente do campo. Funções reais isoladas confirmaram três entradas inválidas aceitas com densidade 1,1.
+
+Correção: snapshot conserva o valor informado para o validador positivo/finito existente. Densidade inválida mostra — e recusa salvar/atualizar sem alterar campos ou registros. O padrão inicial 1,1 do HTML permanece; valores positivos anteriormente aceitos e fórmulas não mudam. Ajuda e rótulo associado esclarecem o campo. Não acrescenta inferência física nem muda os limites HTML existentes.
+
+Aceitação: zero nos seis formatos, negativo e campo vazio não calculam nem salvam; corrigir recupera. Registro anterior/rascunho preservados após recusa de salvar/atualizar; atualização válida persiste e restaura densidade 1,3 com resultado de referência. Componentes continuam independentes da densidade de uso. Três novos Selenium (81 no total), sem alterar asserções dos 78 anteriores; Backspace real para campo vazio, sem substituir handler. Servidor/fixture/dependências/armazenamento e protocolo de abas intactos. Sintaxe/diff e funções isoladas locais aprovados; resultado/logs integrais no PR #2/Actions.
+
+Limites: não valida densidade física, outros navegadores ou integração Tray. Não há backend Java, migração, serviço/dependência nova ou dados reais. Formato salvo atual permanece version:1; registros anteriores válidos não são reescritos. Branch feat/simulacoes-salvas dependente do PR #1 aberto, fora da main, sem merge/force-push.

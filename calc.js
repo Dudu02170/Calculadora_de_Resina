@@ -45,7 +45,7 @@
   function snapshot(mode){
     if(mode==='uso'){
       var sel=document.querySelector('input[name="calc-shape"]:checked'),shape=sel?sel.id:'calc-shape-rc';
-      var density=v('uso-density');if(isNaN(density)||density<=0)density=1.1;
+      var density=v('uso-density');
       return {mode:mode,shape:shape,values:shapes[shape][1].map(v),density:density};
     }
     return {mode:'comp',a:v('comp-ra'),b:v('comp-rb'),total:v('comp-total'),unit:$('comp-unit').value};

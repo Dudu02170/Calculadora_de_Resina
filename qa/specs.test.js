@@ -1,3 +1,4 @@
+import { Key } from 'selenium-webdriver';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { scenario, assert, By, until } from './support.js';
@@ -689,4 +690,46 @@ scenario('intermediario pequeno representavel calcula mas resultado nao represen
  await clickSave(p);await p.waitText('#sim-feedback','Preencha valores válidos');assert.deepEqual(await savedItems(p),before);
  await p.fill('#comp-total',300);assert.deepEqual(await componentAmounts(p),['150,0 g (50.0%)','150,0 g (50.0%)']);
  assert.deepEqual(await savedItems(p),before);
+});
+
+async function clearDensity(p){
+ // clear() isolado não emite input; Backspace percorre o handler real.
+ await p.fill('#uso-density','1');await (await p.element('#uso-density')).sendKeys(Key.BACK_SPACE);
+ assert.equal(await (await p.element('#uso-density')).getAttribute('value'),'');
+}
+scenario('densidade zero negativa ou vazia nao assume padrao nem salva resultados obsoletos',async p=>{
+ await p.open('/calc.html');assert.equal(await (await p.element('#uso-density')).getAttribute('value'),'1.1');
+ for(const [shape,values,expected] of shapes){
+  await p.click('label[for="calc-shape-'+shape+'"]');await inputs(p,values);await p.fill('#uso-density',1.1);await p.waitText('#uso-result-value',expected);
+  await p.fill('#uso-density',0);assert.equal(await result(p),'—');const fields=await currentCalculation(p);
+  await clickSave(p);await p.waitText('#sim-feedback','Preencha valores válidos');assert.equal(await savedItems(p),null);assert.deepEqual(await currentCalculation(p),fields);
+  await p.fill('#uso-density',1.1);await p.waitText('#uso-result-value',expected);
+ }
+ for(const invalid of [-1,'']){
+  if(invalid==='')await clearDensity(p);else await p.fill('#uso-density',invalid);
+  assert.equal(await result(p),'—');await clickSave(p);await p.waitText('#sim-feedback','Preencha valores válidos');assert.equal(await savedItems(p),null);
+  await p.fill('#uso-density',1.1);await p.waitText('#uso-result-value','0,288');
+ }
+});
+scenario('densidade invalida preserva simulacao salva e update valido restaura a densidade informada',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Densidade original QA',10);await p.fill('#uso-density',1.2);await clickSave(p);
+ const before=await savedItems(p),id=before.items[0].id;await p.fill('#uso-density',-0.5);await p.fill('#sim-name','Rascunho mantido QA');
+ const fields=await currentCalculation(p);assert.equal(await result(p),'—');
+ await clickSave(p);await p.waitText('#sim-feedback','Preencha valores válidos');await p.click('[data-sim-update="'+id+'"]');await p.waitText('#sim-feedback','Preencha valores válidos antes de atualizar');
+ assert.deepEqual(await savedItems(p),before);assert.deepEqual(await currentCalculation(p),fields);assert.equal(await (await p.element('#sim-name')).getAttribute('value'),'Rascunho mantido QA');
+ await p.fill('#uso-density',1.3);await updateCurrent(p,id);await p.waitText('#sim-feedback','Simulação atualizada');await p.waitText('#uso-result-value','0,130');
+ const saved=await savedItems(p);assert.deepEqual(saved.items,[{...before.items[0],snapshot:{...before.items[0].snapshot,density:1.3}}]);
+ await p.driver.navigate().refresh();await p.click('[data-sim-restore="'+id+'"]');await p.waitText('#uso-result-value','0,130');
+ assert.equal(await (await p.element('#uso-density')).getAttribute('value'),'1.3');assert.deepEqual(await savedItems(p),saved);
+});
+scenario('densidade vazia do uso nao interfere no calculo e salvamento de componentes',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Uso incompleto QA',10);await clearDensity(p);assert.equal(await result(p),'—');
+ await p.click('label[for="calc-mode-comp"]');await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':300});await saveNamed(p,'Componentes independentes QA');
+ assert.deepEqual(await componentAmounts(p),['200,0 g (66.7%)','100,0 g (33.3%)']);const before=await savedItems(p);
+ assert.deepEqual(before.items[0].snapshot,{mode:'comp',a:2,b:1,total:300,unit:'g'});
+ await p.click('[data-sim-restore="'+before.items[0].id+'"]');await p.click('label[for="calc-mode-uso"]');
+ assert.equal(await (await p.element('#uso-density')).getAttribute('value'),'');assert.equal(await result(p),'—');
+ await clickSave(p);await p.waitText('#sim-feedback','Preencha valores válidos');assert.deepEqual(await savedItems(p),before);
+ await p.fill('#uso-density',1.1);await p.waitText('#uso-result-value','0,110');await saveNamed(p,'Uso corrigido QA');
+ const saved=await savedItems(p);assert.equal(saved.items.length,2);assert.equal(saved.items[0].snapshot.density,1.1);assert.deepEqual(saved.items[1],before.items[0]);
 });
