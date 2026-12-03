@@ -27,7 +27,20 @@
     else if(shape==='calc-shape-ccoat')vol=Math.PI*(a/2)*(a/2)*(b/10);
     else if(shape==='calc-shape-sph')vol=(4/3)*Math.PI*Math.pow(a/2,3);
     else vol=(2/3)*Math.PI*Math.pow(a/2,3);
-    var kg=vol*density/1000;return positive(kg)?kg:null;
+    var kg=vol*density/1000;
+    if(!positive(kg)){
+      // Balanceia fatores só quando o produto intermediário estourou/zerou.
+      // As constantes já incluem a geometria e a conversão final para kg.
+      var factors=shape==='calc-shape-rc'?[a,b,c,density,1/1000]:
+        shape==='calc-shape-cc'?[a,a,b,density,Math.PI/4000]:
+        shape==='calc-shape-rcoat'?[a,b,c,density,1/10000]:
+        shape==='calc-shape-ccoat'?[a,a,b,density,Math.PI/40000]:
+        [a,a,a,density,Math.PI/(shape==='calc-shape-sph'?6000:12000)];
+      factors.sort(function(x,y){return x-y;});
+      var low=0,high=factors.length-1;kg=1;
+      while(low<=high)kg*=kg<1?factors[high--]:factors[low++];
+    }
+    return positive(kg)?kg:null;
   }
   function components(a,b,total){
     if(![a,b,total].every(positive))return null;

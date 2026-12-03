@@ -733,3 +733,49 @@ scenario('densidade vazia do uso nao interfere no calculo e salvamento de compon
  await p.fill('#uso-density',1.1);await p.waitText('#uso-result-value','0,110');await saveNamed(p,'Uso corrigido QA');
  const saved=await savedItems(p);assert.equal(saved.items.length,2);assert.equal(saved.items[0].snapshot.density,1.1);assert.deepEqual(saved.items[1],before.items[0]);
 });
+
+const displayedMass=async p=>Number((await result(p)).replace(/kg|\s/g,'').replace(/\./g,'').replace(',','.'));
+const assertRelative=(actual,expected)=>{assert.ok(Number.isFinite(actual)&&actual>0);assert.ok(Math.abs(actual/expected-1)<1e-12,actual+' próximo de '+expected);};
+scenario('seis formatos calculam massa representavel apesar de intermediario grande',async p=>{
+ await p.open('/calc.html');
+ for(const [shape,values,expected] of [
+  ['rc',{'rc-l':1e103,'rc-w':1e103,'rc-h':1e103},1.1e306],
+  ['cc',{'cc-d':1e103,'cc-h':1e103},Math.PI/4*1.1e306],
+  ['rcoat',{'rcoat-l':1e155,'rcoat-w':1e155,'rcoat-t':0.001},1.1e303],
+  ['ccoat',{'ccoat-d':1e155,'ccoat-t':0.001},Math.PI/4*1.1e303],
+  ['sph',{'sph-d':1e103},Math.PI/6*1.1e306],
+  ['hsph',{'hsph-d':1e103},Math.PI/12*1.1e306]
+ ]){
+  await p.click('label[for="calc-shape-'+shape+'"]');await inputs(p,values);assertRelative(await displayedMass(p),expected);
+ }
+});
+scenario('massa grande salva compara e restaura entradas sem mudar o outro modo',async p=>{
+ await p.open('/calc.html');await p.click('label[for="calc-mode-comp"]');await p.fill('#comp-total',300);
+ const amounts=await componentAmounts(p);await p.click('label[for="calc-mode-uso"]');
+ await inputs(p,{'rc-l':1e103,'rc-w':1e103,'rc-h':1e103});await saveNamed(p,'Massa grande QA');
+ await p.click('label[for="calc-shape-sph"]');await p.fill('#sph-d',1e103);await saveNamed(p,'Esfera grande QA');
+ const saved=await savedItems(p),draft=await currentCalculation(p);
+ await chooseComparison(p,saved.items[1].id,saved.items[0].id);await p.waitText('#compare-feedback','Comparação pronta');
+ assert.deepEqual(await currentCalculation(p),draft);assert.deepEqual(await savedItems(p),saved);
+ const quantities=await p.driver.findElements(By.css('#compare-result tbody tr:last-child td'));
+ const masses=await Promise.all(quantities.map(async e=>Number((await e.getText()).replace(/kg|\s/g,'').replace(/\./g,'').replace(',','.'))));
+ assertRelative(masses[0],1.1e306);assertRelative(masses[1],Math.PI/6*1.1e306);
+ await p.click('[data-sim-restore="'+saved.items[1].id+'"]');await p.click('label[for="calc-mode-comp"]');
+ assert.equal(await (await p.element('#comp-total')).getAttribute('value'),'300');assert.deepEqual(await componentAmounts(p),amounts);
+ await p.click('label[for="calc-mode-uso"]');
+ await p.driver.navigate().refresh();await p.element('#sim-list');await p.click('[data-sim-restore="'+saved.items[1].id+'"]');
+ assertRelative(await displayedMass(p),1.1e306);assert.equal(Number(await (await p.element('#rc-l')).getAttribute('value')),1e103);
+ assert.deepEqual(await savedItems(p),saved);await p.click('label[for="calc-mode-comp"]');
+ // Recarga reinicia rascunhos não salvos; restaurar uso não preenche componentes.
+ assert.equal(await (await p.element('#comp-total')).getAttribute('value'),'');
+ await p.fill('#comp-total',300);assert.deepEqual(await componentAmounts(p),amounts);
+});
+scenario('produto pequeno recupera massa finita mas resultado nao representavel continua recusado',async p=>{
+ await p.open('/calc.html');await inputs(p,{'rc-l':1e-200,'rc-w':1e-200,'rc-h':1e200});
+ assert.equal((await result(p)).replace(/\s/g,''),'0,000kg');await saveNamed(p,'Massa pequena QA');const saved=await savedItems(p);
+ assert.deepEqual(saved.items[0].snapshot.values,[1e-200,1e-200,1e200]);
+ for(const values of [{'rc-l':1e308,'rc-w':1e308,'rc-h':1e308},{'rc-l':1e-200,'rc-w':1e-200,'rc-h':1e-200}]){
+  await inputs(p,values);assert.equal(await result(p),'—');await clickSave(p);await p.waitText('#sim-feedback','Preencha valores válidos');assert.deepEqual(await savedItems(p),saved);
+ }
+ await inputs(p,shapes[0][1]);await p.waitText('#uso-result-value','0,110');assert.deepEqual(await savedItems(p),saved);
+});

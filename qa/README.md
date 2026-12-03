@@ -55,3 +55,6 @@ Total vigente: 78 Selenium (75 anteriores + três novos). Cobrem soma/produto in
 
 ## Densidade explicitamente válida
 QA-CALC-003: total vigente 81 Selenium (78 anteriores + três novos). Zero nos seis formatos, negativo e vazio não assumem densidade padrão; impedem cálculo/salvamento/atualização sem perder registro ou rascunho. Correção válida restaura resultado/valor salvo; componentes continuam independentes. O padrão inicial 1,1 permanece. Campos vazios usam Backspace nativo para disparar input, sem mudar suporte/asserções anteriores. Fixtures, dependências e schema intactos. Critérios/limites em CONTINUITY.md; resultado final no PR #2/Actions.
+
+## Massa com intermediários grandes/pequenos
+QA-CALC-004: 84 Selenium previstos, com 81 anteriores e três novos. Cobrem seis formatos e referências de massa, salvar/comparar/restaurar entradas grandes, produto pequeno representável, rejeição quando o resultado final não cabe no Number e recuperação de cálculo normal. UI/Storage reais no Chrome isolado; valores extremos são vetores numéricos, sem validação física/Tray. Servidor, suporte, fixtures, dependências e asserções anteriores preservados. Critérios em CONTINUITY.md e resultado/logs no Actions/PR #2.
