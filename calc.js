@@ -110,10 +110,17 @@
     });
     clearComparison();
   }
-  function comparisonValues(s){
+  function comparisonValues(s,targetUnit){
     if(s.mode==='uso')return [shapes[s.shape][0],measurements(s),String(s.density).replace('.',',')+' g/ml',fmt(mass(s.shape,s.values,s.density),3)+' kg'];
-    var result=components(s.a,s.b,s.total),dec=s.unit==='kg'?3:1;
-    return [s.a+':'+s.b,fmt(s.total,dec)+' '+s.unit,fmt(result.a,dec)+' '+s.unit,fmt(result.b,dec)+' '+s.unit];
+    var unit=targetUnit||s.unit,total=s.total;
+    if(targetUnit&&unit!==s.unit){
+      if(s.unit==='kg'&&unit==='g')total*=1000;
+      else if(s.unit==='g'&&unit==='kg')total/=1000;
+      else return null;
+    }
+    var result=components(s.a,s.b,total),dec=unit==='kg'?3:1;
+    if(!result)return null;
+    return [s.a+':'+s.b,fmt(total,dec)+' '+unit,fmt(result.a,dec)+' '+unit,fmt(result.b,dec)+' '+unit];
   }
   function compareSaved(){
     clearComparison();
@@ -121,16 +128,22 @@
     if(!first||!second){clearComparison('Escolha duas simulações salvas.');return;}
     if(first.id===second.id){clearComparison('Escolha duas simulações diferentes.');return;}
     if(first.snapshot.mode!==second.snapshot.mode){clearComparison('Compare simulações do mesmo modo: uso ou componentes.');return;}
-    if(first.snapshot.mode==='comp'&&first.snapshot.unit!==second.snapshot.unit){clearComparison('Os componentes devem usar a mesma unidade. Nenhuma conversão foi aplicada.');return;}
+    var target=first.snapshot.mode==='comp'&&$('compare-mass-unit')?$('compare-mass-unit').value:'';
+    if(target&&(!['g','kg'].includes(first.snapshot.unit)||!['g','kg'].includes(second.snapshot.unit))){
+      clearComparison('A conversão é somente entre g e kg. ml não é convertido em massa.');return;
+    }
+    if(first.snapshot.mode==='comp'&&first.snapshot.unit!==second.snapshot.unit&&!target){clearComparison('Os componentes devem usar a mesma unidade. Nenhuma conversão foi aplicada.');return;}
+    var a=comparisonValues(first.snapshot,target),b=comparisonValues(second.snapshot,target);
+    if(!a||!b){clearComparison('Os valores convertidos não são representáveis nesta unidade. Escolha outra unidade de comparação.');return;}
     var table=document.createElement('table'),caption=document.createElement('caption'),head=document.createElement('thead'),body=document.createElement('tbody'),header=document.createElement('tr');
-    caption.textContent='Comparação de simulações salvas';table.appendChild(caption);
+    caption.textContent='Comparação de simulações salvas'+(target?' · componentes em '+target:'');table.appendChild(caption);
     ['Dados',first.name,second.name].forEach(function(text){var th=document.createElement('th');th.scope='col';th.textContent=text;header.appendChild(th);});
     head.appendChild(header);table.appendChild(head);
     var labels=first.snapshot.mode==='uso'?['Formato','Medidas','Densidade','Quantidade']:['Proporção A:B','Total','Componente A','Componente B'];
-    var a=comparisonValues(first.snapshot),b=comparisonValues(second.snapshot);
+    if(target){labels.unshift('Unidade original');a.unshift(first.snapshot.unit);b.unshift(second.snapshot.unit);}
     labels.forEach(function(label,index){var row=document.createElement('tr'),th=document.createElement('th');th.scope='row';th.textContent=label;row.appendChild(th);[a[index],b[index]].forEach(function(text){var cell=document.createElement('td');cell.textContent=text;row.appendChild(cell);});body.appendChild(row);});
     table.appendChild(body);$('compare-result').appendChild(table);
-    $('compare-feedback').textContent='Comparação pronta. Os registros e os campos atuais não foram alterados.';
+    $('compare-feedback').textContent=target?'Comparação pronta. Componentes em '+target+'; 1 kg = 1.000 g. Os registros e os campos atuais não foram alterados.':'Comparação pronta. Os registros e os campos atuais não foram alterados.';
   }
   function renderSaved(){
     var list=$('sim-list');if(!list)return;comparisonOptions();list.replaceChildren();
@@ -310,6 +323,7 @@
     if($('sim-export'))$('sim-export').addEventListener('click',exportSaved);
     if($('sim-reset'))$('sim-reset').addEventListener('click',resetSaved);
     if($('sim-import'))$('sim-import').addEventListener('click',importSaved);
+    if($('compare-mass-unit'))$('compare-mass-unit').addEventListener('change',function(){clearComparison('Unidade de comparação alterada. Compare novamente.');});
     if($('compare-sim')){$('compare-sim').addEventListener('click',compareSaved);['compare-first','compare-second'].forEach(function(id){$(id).addEventListener('change',function(){clearComparison('Seleção alterada. Compare novamente.');});});}
   }
 

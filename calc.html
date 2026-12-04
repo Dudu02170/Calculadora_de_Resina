@@ -201,7 +201,9 @@
     <p id="sim-feedback" role="status" aria-live="polite"></p>
     <ul id="sim-list"></ul>
     <h3 class="calc-section-title">Comparar simulações</h3>
-    <p>Escolha dois registros do mesmo modo. Componentes devem usar a mesma unidade; os valores não são convertidos.</p>
+    <p>Escolha dois registros do mesmo modo. Por padrão, componentes devem usar a mesma unidade. Para comparar massas em g e kg, escolha uma unidade comum.</p>
+    <div class="calc-input-wrap"><label for="compare-mass-unit">Unidade comum dos componentes (opcional)</label><select id="compare-mass-unit" aria-describedby="compare-unit-help"><option value="">Manter unidades salvas</option><option value="g">Comparar em g</option><option value="kg">Comparar em kg</option></select></div>
+    <p id="compare-unit-help">1 kg = 1.000 g. A conversão vale somente para esta comparação e não altera os registros nem o cálculo atual. ml não é convertido em massa.</p>
     <div class="calc-input-row">
       <div class="calc-input-wrap"><label for="compare-first">Primeira simulação</label><select id="compare-first"></select></div>
       <div class="calc-input-wrap"><label for="compare-second">Segunda simulação</label><select id="compare-second"></select></div>

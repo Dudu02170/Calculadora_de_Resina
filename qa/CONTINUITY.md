@@ -16,7 +16,7 @@ Parte de qa/test-automation, PR #1 ainda aberto. Revisar/integrar a suíte antes
 A persistência depende da origem/permissão/quota do navegador e pode ser apagada ao limpar dados do site. file:// e embedding/checkout Tray não foram validados. Não valida durabilidade entre perfis/dispositivos ou densidade física. A proteção entre abas atuais tem o escopo descrito abaixo. Sem dados ou credenciais reais e sem serviços externos. Não há backend Java neste produto.
 
 ## Próximos passos
-1. Comparação lado a lado entregue para o mesmo modo e, nos componentes, mesma unidade. Avaliar conversões somente com regra explícita, sem misturar massa/volume.
+1. Comparação lado a lado entregue para o mesmo modo; componentes mantêm unidades originais por padrão e agora permitem unidade comum explícita g/kg. Conversão entre massa/volume continua fora do escopo.
 2. Validar outros navegadores. Cópia, reinício e importação validada entregues abaixo; não há reparo/importação automática. Versões antigas/outros escritores continuam fora do protocolo de abas.
 
 ## Comparação de duas simulações
@@ -100,3 +100,12 @@ Reconfirmado em c72b771: molde retangular com dimensões 1e103 resulta em volume
 Três novos Selenium (84 no total, 81 anteriores intactos): seis formatos com intermediários grandes e referências independentes; salvar/comparar/restaurar massas grandes mantendo entradas/registros; produto pequeno representável e rejeição de resultado grande/pequeno fora do Number, com recuperação normal. Somente Code da massa mudou na aplicação; servidor/fixtures/suporte/dependências e protocolo de persistência intactos. Sintaxe/verificação isolada antes/depois/diff locais; conferir Actions/logs no PR #2 antes de declarar aprovado.
 
 Limites: medidas extremas são vetores numéricos, não receitas físicas; Number binário e arredondamento visual existentes continuam. Outros navegadores/Tray e densidade física não validados. Sem backend Java existente, migração/serviço/dependência nova ou dado/credencial real. Mesma branch feat/simulacoes-salvas dependente do PR #1 aberto, fora da main, sem merge/force-push. Executar cd qa && npm install && npm test.
+
+## Comparação explícita de componentes em g e kg
+Entrega: seletor opcional de unidade comum somente para comparar componentes em massa. Padrão Manter unidades salvas conserva a regra anterior de exigir unidade igual. Selecionar g ou kg converte somente o total consultado (1 kg = 1.000 g) e recalcula A/B com as proporções e o helper existentes. Mostra unidades originais, unidade comum na legenda e valores na unidade escolhida. Modo uso permanece em kg, sem aplicar esse seletor. Não converte ml em massa nem assume densidade.
+
+Aceitação: 300 g em 2:1 e 0,6 kg em 3:1 comparam como 300/600 g, A 200/450 g e B 100/150 g; em kg mostram os mesmos valores convertidos. Mudar unidade limpa a tabela antiga até comparar novamente. Padrão continua recusando g/kg misturados; ml misturado ou com conversão de massa selecionada é recusado, e retornar ao padrão permite comparar ml/ml. Conversão com resultado não representável é recusada sem tabela obsoleta; outra unidade permite recuperação. Mantém IDs/nomes/entradas/ordem, formulário e nome do rascunho; não grava Storage nem converte registros salvos.
+
+Três Selenium novos, total 87, mantendo os 84 anteriores intactos. Referências independentes para totais/A/B, dados completos de armazenamento e campos antes/depois; grande/pequeno são vetores numéricos, não medidas físicas. Sintaxe e 27 comparações isoladas do helper real confirmam comportamento original preservado; casos de conversão e recusa verificados localmente. Resultado integral/logs devem ser conferidos no Actions/PR #2 antes de declarar aprovado.
+
+Limites: conversão somente de massa g/kg para consulta, com Number e arredondamento visual existentes; sem ml/massa, precisão arbitrária, outros navegadores ou integração Tray. Sem backend Java existente, novo protocolo/schema, migração, serviço/dependência ou dado real. Mesma branch feat/simulacoes-salvas, base qa/test-automation e PR #1 aberto, fora da main e sem merge/force-push. Executar cd qa && npm install && npm test.

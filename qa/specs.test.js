@@ -779,3 +779,54 @@ scenario('produto pequeno recupera massa finita mas resultado nao representavel 
  }
  await inputs(p,shapes[0][1]);await p.waitText('#uso-result-value','0,110');assert.deepEqual(await savedItems(p),saved);
 });
+
+scenario('comparacao converte g e kg somente por escolha explicita sem alterar simulacoes ou rascunho',async p=>{
+ await p.open('/calc.html');await p.click('label[for="calc-mode-comp"]');
+ await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':300});await p.select('#comp-unit','g');await saveNamed(p,'Gramas QA');
+ await inputs(p,{'comp-ra':3,'comp-rb':1,'comp-total':0.6});await p.select('#comp-unit','kg');await saveNamed(p,'Quilos QA');
+ await p.fill('#sim-name','Rascunho preservado QA');
+ const saved=await savedItems(p),fields=await currentCalculation(p),first=saved.items.find(i=>i.name==='Gramas QA').id,second=saved.items.find(i=>i.name==='Quilos QA').id;
+ assert.equal(await (await p.element('#compare-mass-unit')).getAttribute('value'),'');
+ await chooseComparison(p,first,second);await p.waitText('#compare-feedback','mesma unidade');assert.equal((await p.driver.findElements(By.css('#compare-result table'))).length,0);
+ await p.select('#compare-mass-unit','g');await p.click('#compare-sim');await p.waitText('#compare-feedback','Componentes em g');
+ assert.deepEqual(await comparisonRows(p),[['Unidade original','g','kg'],['Proporção A:B','2:1','3:1'],['Total','300,0 g','600,0 g'],['Componente A','200,0 g','450,0 g'],['Componente B','100,0 g','150,0 g']]);
+ assert.equal(await p.text('#compare-result caption'),'Comparação de simulações salvas · componentes em g');
+ await p.select('#compare-mass-unit','kg');assert.equal((await p.driver.findElements(By.css('#compare-result table'))).length,0);
+ await p.click('#compare-sim');await p.waitText('#compare-feedback','Componentes em kg');
+ assert.deepEqual(await comparisonRows(p),[['Unidade original','g','kg'],['Proporção A:B','2:1','3:1'],['Total','0,300 kg','0,600 kg'],['Componente A','0,200 kg','0,450 kg'],['Componente B','0,100 kg','0,150 kg']]);
+ assert.deepEqual(await savedItems(p),saved);assert.deepEqual(await currentCalculation(p),fields);assert.equal(await (await p.element('#sim-name')).getAttribute('value'),'Rascunho preservado QA');
+ await p.select('#compare-mass-unit','');await p.click('#compare-sim');await p.waitText('#compare-feedback','mesma unidade');assert.equal((await p.driver.findElements(By.css('#compare-result table'))).length,0);
+ assert.deepEqual(await savedItems(p),saved);assert.deepEqual(await currentCalculation(p),fields);
+});
+scenario('comparacao nunca converte ml em massa e recuperar unidades salvas mantem volume',async p=>{
+ await p.open('/calc.html');await p.click('label[for="calc-mode-comp"]');await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':300});
+ await p.select('#comp-unit','g');await saveNamed(p,'Massa QA');await p.select('#comp-unit','ml');await saveNamed(p,'Volume 300 QA');
+ await p.fill('#comp-total',600);await saveNamed(p,'Volume 600 QA');
+ const saved=await savedItems(p),fields=await currentCalculation(p),id=name=>saved.items.find(i=>i.name===name).id;
+ for(const unit of ['g','kg']){
+  await p.select('#compare-mass-unit',unit);
+  for(const pair of [[id('Massa QA'),id('Volume 300 QA')],[id('Volume 300 QA'),id('Volume 600 QA')]]){
+   await chooseComparison(p,...pair);await p.waitText('#compare-feedback','ml não é convertido em massa');
+   assert.equal((await p.driver.findElements(By.css('#compare-result table'))).length,0);
+  }
+ }
+ await p.select('#compare-mass-unit','');await chooseComparison(p,id('Volume 300 QA'),id('Volume 600 QA'));await p.waitText('#compare-feedback','Comparação pronta');
+ assert.deepEqual(await comparisonRows(p),[['Proporção A:B','2:1','2:1'],['Total','300,0 ml','600,0 ml'],['Componente A','200,0 ml','400,0 ml'],['Componente B','100,0 ml','200,0 ml']]);
+ assert.deepEqual(await savedItems(p),saved);assert.deepEqual(await currentCalculation(p),fields);
+});
+scenario('conversao recusa estouro ou zero numerico sem gravar e permite recuperar outra unidade',async p=>{
+ await p.open('/calc.html');await p.click('label[for="calc-mode-comp"]');await inputs(p,{'comp-ra':1,'comp-rb':1,'comp-total':300});
+ await p.select('#comp-unit','g');await saveNamed(p,'Referencia QA');await p.select('#comp-unit','kg');await p.fill('#comp-total',1e307);await saveNamed(p,'Grande QA');
+ await p.select('#comp-unit','g');await p.fill('#comp-total',1e-323);await saveNamed(p,'Pequena QA');
+ const saved=await savedItems(p),fields=await currentCalculation(p),id=name=>saved.items.find(i=>i.name===name).id;
+ for(const [unit,name]of [['g','Grande QA'],['kg','Pequena QA']]){
+  await p.select('#compare-mass-unit',unit);await chooseComparison(p,id('Referencia QA'),id(name));
+  await p.waitText('#compare-feedback','não são representáveis');assert.equal((await p.driver.findElements(By.css('#compare-result table'))).length,0);
+  assert.deepEqual(await savedItems(p),saved);assert.deepEqual(await currentCalculation(p),fields);
+ }
+ await chooseComparison(p,id('Referencia QA'),id('Grande QA'));await p.waitText('#compare-feedback','Comparação pronta');
+ const rows=await comparisonRows(p);assert.deepEqual(rows.slice(0,2),[['Unidade original','g','kg'],['Proporção A:B','1:1','1:1']]);
+ assert.equal(rows[2][1],'0,300 kg');assert.equal(rows[3][1],'0,150 kg');assert.equal(rows[4][1],'0,150 kg');
+ assert.equal(rows.flat().some(s=>/Infinity|NaN/.test(s)),false);
+ assert.deepEqual(await savedItems(p),saved);assert.deepEqual(await currentCalculation(p),fields);
+});
