@@ -83,7 +83,7 @@
       '<div class="calc-result-item"><span class="calc-result-label">Proporção utilizada</span><span class="calc-result-value">'+s.a+'<span class="calc-unit">:</span>'+s.b+'</span></div>';
   }
 
-  var storageKey='colmeia.resina.simulations.v1',simulations=[],readable=true,knownRaw=null,saving=false,recoveryRaw;
+  var storageKey='colmeia.resina.simulations.v1',simulations=[],readable=true,knownRaw=null,saving=false,recoveryRaw,comparisonText='';
   function feedback(text){if($('sim-feedback'))$('sim-feedback').textContent=text;}
   function measurements(s){
     return s.values.map(function(value,i){return value+' '+((s.shape==='calc-shape-rcoat'&&i===2)||(s.shape==='calc-shape-ccoat'&&i===1)?'mm':'cm');}).join(' × ');
@@ -94,6 +94,8 @@
     return 'Componentes '+s.a+':'+s.b+' · A: '+fmt(result.a,dec)+' '+s.unit+' · B: '+fmt(result.b,dec)+' '+s.unit;
   }
   function clearComparison(message){
+    comparisonText='';
+    if($('compare-export'))$('compare-export').disabled=true;
     if($('compare-result'))$('compare-result').replaceChildren();
     if($('compare-feedback'))$('compare-feedback').textContent=message||'';
   }
@@ -143,7 +145,23 @@
     if(target){labels.unshift('Unidade original');a.unshift(first.snapshot.unit);b.unshift(second.snapshot.unit);}
     labels.forEach(function(label,index){var row=document.createElement('tr'),th=document.createElement('th');th.scope='row';th.textContent=label;row.appendChild(th);[a[index],b[index]].forEach(function(text){var cell=document.createElement('td');cell.textContent=text;row.appendChild(cell);});body.appendChild(row);});
     table.appendChild(body);$('compare-result').appendChild(table);
+    comparisonText=caption.textContent+'\n\nPrimeira simulação: '+first.name+'\nSegunda simulação: '+second.name+'\n\n'+labels.map(function(label,index){return label+':\n  Primeira: '+a[index]+'\n  Segunda: '+b[index];}).join('\n\n')+'\n';
+    if($('compare-export'))$('compare-export').disabled=saving;
     $('compare-feedback').textContent=target?'Comparação pronta. Componentes em '+target+'; 1 kg = 1.000 g. Os registros e os campos atuais não foram alterados.':'Comparação pronta. Os registros e os campos atuais não foram alterados.';
+  }
+  function exportComparison(){
+    if(saving||!comparisonText)return;
+    var url,link;
+    try{
+      url=URL.createObjectURL(new Blob([comparisonText],{type:'text/plain;charset=utf-8'}));
+      link=document.createElement('a');link.href=url;link.download='comparacao-resina.txt';link.hidden=true;
+      document.body.appendChild(link);link.click();
+      setTimeout(function(){URL.revokeObjectURL(url);},1000);
+      $('compare-feedback').textContent='Download da comparação solicitado. Confira o arquivo baixado.';
+    }catch(error){
+      if(url)URL.revokeObjectURL(url);
+      $('compare-feedback').textContent='Não foi possível baixar a comparação. A tabela e os dados foram mantidos. Tente novamente.';
+    }finally{if(link)link.remove();}
   }
   function renderSaved(){
     var list=$('sim-list');if(!list)return;comparisonOptions();list.replaceChildren();
@@ -186,6 +204,7 @@
   }
   function savingState(active){
     saving=active;
+    if($('compare-export'))$('compare-export').disabled=active||!comparisonText;
     if($('save-sim')){$('save-sim').disabled=active;$('save-sim').textContent=active?'Salvando...':'Salvar simulação atual';}
     document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],#sim-refresh,#sim-export,#sim-reset,#sim-import,#sim-import-file').forEach(function(button){button.disabled=active;});
   }
@@ -323,6 +342,7 @@
     if($('sim-export'))$('sim-export').addEventListener('click',exportSaved);
     if($('sim-reset'))$('sim-reset').addEventListener('click',resetSaved);
     if($('sim-import'))$('sim-import').addEventListener('click',importSaved);
+    if($('compare-export'))$('compare-export').addEventListener('click',exportComparison);
     if($('compare-mass-unit'))$('compare-mass-unit').addEventListener('change',function(){clearComparison('Unidade de comparação alterada. Compare novamente.');});
     if($('compare-sim')){$('compare-sim').addEventListener('click',compareSaved);['compare-first','compare-second'].forEach(function(id){$(id).addEventListener('change',function(){clearComparison('Seleção alterada. Compare novamente.');});});}
   }

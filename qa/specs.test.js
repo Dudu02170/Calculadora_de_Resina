@@ -830,3 +830,62 @@ scenario('conversao recusa estouro ou zero numerico sem gravar e permite recuper
  assert.equal(rows.flat().some(s=>/Infinity|NaN/.test(s)),false);
  assert.deepEqual(await savedItems(p),saved);assert.deepEqual(await currentCalculation(p),fields);
 });
+
+async function downloadComparison(p,expected){
+ const before=new Set(await readdir(p.downloadDir));let file;
+ await p.click('#compare-export');await p.waitText('#compare-feedback','Download da comparação solicitado');
+ await p.driver.wait(async()=>{
+  for(const name of await readdir(p.downloadDir)){
+   if(before.has(name)||!name.endsWith('.txt'))continue;
+   const path=join(p.downloadDir,name);try{if(await readFile(path,'utf8')===expected){file=path;return true;}}catch{}
+  }
+  return false;
+ },10000,'comparação TXT concluída pelo Chrome');
+ assert.equal(await readFile(file,'utf8'),expected);return file;
+}
+const usoComparisonText=(first,second)=>'Comparação de simulações salvas\n\nPrimeira simulação: '+first+'\nSegunda simulação: '+second+'\n\nFormato:\n  Primeira: Moldagem retangular\n  Segunda: Moldagem retangular\n\nMedidas:\n  Primeira: 10 cm × 10 cm × 1 cm\n  Segunda: 20 cm × 10 cm × 1 cm\n\nDensidade:\n  Primeira: 1,1 g/ml\n  Segunda: 1,1 g/ml\n\nQuantidade:\n  Primeira: 0,110 kg\n  Segunda: 0,220 kg\n';
+scenario('baixar comparacao de uso gera TXT literal completo sem mudar registros ou rascunho',async p=>{
+ await p.open('/calc.html');assert.equal(await (await p.element('#compare-export')).isEnabled(),false);
+ const firstName='<b id="qa-txt-name">Mesa & café QA</b>',secondName='Peça maior QA';
+ await prepareProject(p,firstName,10);await clickSave(p);await prepareProject(p,secondName,20);await clickSave(p);
+ const saved=await savedItems(p),[second,first]=saved.items;await prepareProject(p,'Rascunho TXT QA',30);
+ const fields=await currentCalculation(p);await watchRefreshWrites(p);await chooseComparison(p,first.id,second.id);
+ assert.equal(await (await p.element('#compare-export')).isEnabled(),true);
+ const table=await p.driver.executeScript('return document.getElementById("compare-result").innerHTML');
+ await downloadComparison(p,usoComparisonText(firstName,secondName));
+ assert.equal(await p.driver.executeScript('return document.getElementById("qa-txt-name")'),null);
+ assert.equal(await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),table);
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("a[download]").length'),0);
+ assert.deepEqual(await savedItems(p),saved);await assertRefreshReadOnly(p,fields,'Rascunho TXT QA');
+});
+scenario('TXT da comparacao preserva unidades originais e conversao escolhida sem exportar tabela antiga',async p=>{
+ await p.open('/calc.html');await p.click('label[for="calc-mode-comp"]');
+ await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':300});await p.select('#comp-unit','g');await saveNamed(p,'Gramas TXT QA');
+ await inputs(p,{'comp-ra':3,'comp-rb':1,'comp-total':0.6});await p.select('#comp-unit','kg');await saveNamed(p,'Quilos TXT QA');
+ const saved=await savedItems(p),[second,first]=saved.items,fields=await currentCalculation(p);await watchRefreshWrites(p);
+ const expectedG='Comparação de simulações salvas · componentes em g\n\nPrimeira simulação: Gramas TXT QA\nSegunda simulação: Quilos TXT QA\n\nUnidade original:\n  Primeira: g\n  Segunda: kg\n\nProporção A:B:\n  Primeira: 2:1\n  Segunda: 3:1\n\nTotal:\n  Primeira: 300,0 g\n  Segunda: 600,0 g\n\nComponente A:\n  Primeira: 200,0 g\n  Segunda: 450,0 g\n\nComponente B:\n  Primeira: 100,0 g\n  Segunda: 150,0 g\n';
+ await p.select('#compare-mass-unit','g');await chooseComparison(p,first.id,second.id);await downloadComparison(p,expectedG);
+ const files=await readdir(p.downloadDir);await p.select('#compare-mass-unit','kg');
+ assert.equal(await (await p.element('#compare-export')).isEnabled(),false);assert.equal((await comparisonRows(p)).length,0);
+ assert.deepEqual(await readdir(p.downloadDir),files);
+ await p.click('#compare-sim');
+ const expectedKg='Comparação de simulações salvas · componentes em kg\n\nPrimeira simulação: Gramas TXT QA\nSegunda simulação: Quilos TXT QA\n\nUnidade original:\n  Primeira: g\n  Segunda: kg\n\nProporção A:B:\n  Primeira: 2:1\n  Segunda: 3:1\n\nTotal:\n  Primeira: 0,300 kg\n  Segunda: 0,600 kg\n\nComponente A:\n  Primeira: 0,200 kg\n  Segunda: 0,450 kg\n\nComponente B:\n  Primeira: 0,100 kg\n  Segunda: 0,150 kg\n';
+ await downloadComparison(p,expectedKg);
+ await p.select('#compare-second',first.id);await p.click('#compare-sim');await p.waitText('#compare-feedback','duas simulações diferentes');
+ assert.equal(await (await p.element('#compare-export')).isEnabled(),false);assert.equal((await comparisonRows(p)).length,0);
+ assert.deepEqual(await savedItems(p),saved);await assertRefreshReadOnly(p,fields,'Quilos TXT QA');
+});
+scenario('falha ao criar TXT conserva comparacao permite retry e atualizar lista invalida exportacao antiga',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Primeira TXT QA',10);await clickSave(p);await prepareProject(p,'Segunda TXT QA',20);await clickSave(p);
+ const saved=await savedItems(p),[second,first]=saved.items,fields=await currentCalculation(p);await chooseComparison(p,first.id,second.id);await watchRefreshWrites(p);
+ const table=await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),files=await readdir(p.downloadDir);
+ await p.driver.executeScript('window.__qaComparisonURL=URL.createObjectURL;URL.createObjectURL=()=>{throw Error("QA URL");};');
+ await p.click('#compare-export');await p.waitText('#compare-feedback','Não foi possível baixar a comparação');
+ assert.deepEqual(await readdir(p.downloadDir),files);assert.equal(await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),table);
+ assert.equal(await (await p.element('#compare-export')).isEnabled(),true);assert.deepEqual(await savedItems(p),saved);await assertRefreshReadOnly(p,fields,'Segunda TXT QA');
+ await p.driver.executeScript('URL.createObjectURL=window.__qaComparisonURL');
+ await downloadComparison(p,usoComparisonText(first.name,second.name));
+ await p.click('#sim-refresh');await p.waitText('#sim-feedback','Lista atualizada');
+ assert.equal(await (await p.element('#compare-export')).isEnabled(),false);assert.equal((await comparisonRows(p)).length,0);
+ assert.deepEqual(await savedItems(p),saved);await assertRefreshReadOnly(p,fields,'Segunda TXT QA');
+});
