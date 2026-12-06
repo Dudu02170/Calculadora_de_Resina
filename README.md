@@ -83,3 +83,5 @@ A divisão dos componentes aceita proporções equivalentes com valores muito gr
 O campo de densidade inicia em 1,1 g/ml. Para calcular, salvar ou atualizar uma simulação de uso, informe densidade positiva e finita; vazio, zero ou negativo deixam o resultado sem massa e preservam os registros anteriores. O modo de componentes não depende desse campo.
 
 No uso de resina, o cálculo também evita perder massas representáveis quando um produto intermediário estoura ou zera. Mantém o cálculo anterior quando válido e a precisão visual de três casas; usa Number do navegador, sem precisão arbitrária nem validação de viabilidade física das medidas.
+
+Quando a diferença entre total e componente A arredonda o componente B para zero, o cálculo tenta recuperar a parcela representável pela proporção. As quantidades e porcentagens mantêm a precisão visual existente; parcelas muito pequenas podem aparecer arredondadas como zero. Os casos extremos da regressão são verificações numéricas, sem recomendar proporções de mistura físicas.

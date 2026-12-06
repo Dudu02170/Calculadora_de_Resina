@@ -889,3 +889,44 @@ scenario('falha ao criar TXT conserva comparacao permite retry e atualizar lista
  assert.equal(await (await p.element('#compare-export')).isEnabled(),false);assert.equal((await comparisonRows(p)).length,0);
  assert.deepEqual(await savedItems(p),saved);await assertRefreshReadOnly(p,fields,'Segunda TXT QA');
 });
+
+scenario('componente menor representavel nao desaparece por subtracao nas tres unidades',async p=>{
+ await p.open('/calc.html');await p.click('label[for="calc-mode-comp"]');
+ for(const unit of ['g','ml','kg']){
+  const big=unit==='kg'?'10.000.000.000.000.000,000 kg':'10.000.000.000.000.000,0 '+unit;
+  const small=unit==='kg'?'1,000 kg':'1,0 '+unit;
+  await inputs(p,{'comp-ra':'1e16','comp-rb':1,'comp-total':'1e16'});await p.select('#comp-unit',unit);
+  assert.deepEqual(await componentAmounts(p),[big+' (100.0%)',small+' (0.0%)']);
+  await inputs(p,{'comp-ra':1,'comp-rb':'1e16','comp-total':'1e16'});
+  assert.deepEqual(await componentAmounts(p),[small+' (0.0%)',big+' (100.0%)']);
+  assert.equal(await savedItems(p),null);
+ }
+});
+scenario('parcela menor salva compara e restaura sem mudar entradas e resultado nao representavel continua recusado',async p=>{
+ await p.open('/calc.html');await p.click('label[for="calc-mode-comp"]');
+ await inputs(p,{'comp-ra':'1e16','comp-rb':1,'comp-total':'1e16'});await saveNamed(p,'B menor QA');
+ const first=(await savedItems(p)).items[0];assert.deepEqual(first.snapshot,{mode:'comp',a:1e16,b:1,total:1e16,unit:'g'});
+ await inputs(p,{'comp-ra':1,'comp-rb':'1e16','comp-total':'1e16'});await saveNamed(p,'A menor QA');
+ const before=await savedItems(p),second=before.items[0],fields=await currentCalculation(p);
+ await chooseComparison(p,first.id,second.id);await p.waitText('#compare-feedback','Comparação pronta');
+ assert.deepEqual((await comparisonRows(p)).slice(1),[
+  ['Total','10.000.000.000.000.000,0 g','10.000.000.000.000.000,0 g'],
+  ['Componente A','10.000.000.000.000.000,0 g','1,0 g'],
+  ['Componente B','1,0 g','10.000.000.000.000.000,0 g']
+ ]);
+ assert.deepEqual(await savedItems(p),before);assert.deepEqual(await currentCalculation(p),fields);
+ await p.driver.navigate().refresh();await p.element('#sim-list');await p.click('[data-sim-restore="'+first.id+'"]');
+ assert.deepEqual(await componentAmounts(p),['10.000.000.000.000.000,0 g (100.0%)','1,0 g (0.0%)']);
+ assert.deepEqual(await savedItems(p),before);
+ // A razão menor/maior zera antes da multiplicação, mas a parcela final 1e-100 é representável.
+ await inputs(p,{'comp-ra':'1e300','comp-rb':'1e-100','comp-total':'1e300'});await saveNamed(p,'B pequeno QA');
+ const saved=await savedItems(p),tiny=saved.items[0];
+ assert.deepEqual(tiny.snapshot,{mode:'comp',a:1e300,b:1e-100,total:1e300,unit:'g'});
+ assert.equal((await componentAmounts(p))[1],'0,0 g (0.0%)','quantidade positiva abaixo da precisão visual mantém o arredondamento');
+ for(const previous of before.items)assert.deepEqual(saved.items.find(i=>i.id===previous.id),previous);
+ await inputs(p,{'comp-ra':1,'comp-rb':1,'comp-total':'5e-324'});await p.waitText('#comp-result','Preencha a proporção');
+ await clickSave(p);await p.waitText('#sim-feedback','Preencha valores válidos');assert.deepEqual(await savedItems(p),saved);
+ await p.driver.navigate().refresh();await p.element('#sim-list');await p.click('[data-sim-restore="'+tiny.id+'"]');
+ assert.equal((await componentAmounts(p))[1],'0,0 g (0.0%)');assert.deepEqual(await savedItems(p),saved);
+ assert.equal(Number(await (await p.element('#comp-rb')).getAttribute('value')),1e-100);
+});

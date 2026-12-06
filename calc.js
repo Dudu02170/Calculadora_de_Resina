@@ -53,6 +53,14 @@
       amtA=total*shareA;pA=shareA*100;
     }
     var amtB=total-amtA;
+    if(!positive(amtB)){
+      // A subtração pode apagar a parcela menor, mesmo quando ela é representável.
+      var scaleB=Math.max(a,b),denominatorB=a/scaleB+b/scaleB;
+      amtB=total*((b/scaleB)/denominatorB);
+      // Evita zerar a razão antes de aplicar um total grande.
+      if(!positive(amtB))amtB=((total/scaleB)*b)/denominatorB;
+      if(positive(amtB))amtA=total-amtB;
+    }
     return [amtA,amtB].every(positive)?{a:amtA,b:amtB,pA:pA,pB:100-pA}:null;
   }
   function snapshot(mode){
