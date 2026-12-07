@@ -171,10 +171,25 @@
       $('compare-feedback').textContent='Não foi possível baixar a comparação. A tabela e os dados foram mantidos. Tente novamente.';
     }finally{if(link)link.remove();}
   }
-  function renderSaved(){
-    var list=$('sim-list');if(!list)return;comparisonOptions();list.replaceChildren();
+  function simulationSearch(value){
+    return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+  }
+  function filterSaved(){
+    if(saving)return;
+    renderSaved(true);
+  }
+  function clearSavedFilters(){
+    if(saving)return;
+    $('sim-search').value='';$('sim-mode').value='';renderSaved(true);$('sim-search').focus();
+  }
+  function renderSaved(keepComparison){
+    var list=$('sim-list');if(!list)return;if(keepComparison!==true)comparisonOptions();list.replaceChildren();
+    var query=simulationSearch($('sim-search')?$('sim-search').value:''),mode=$('sim-mode')?$('sim-mode').value:'';
+    var visible=simulations.filter(function(item){return (!mode||item.snapshot.mode===mode)&&(!query||simulationSearch(item.name).includes(query));});
+    if($('sim-count'))$('sim-count').textContent=visible.length+' de '+simulations.length+' simulações';
     if(!simulations.length){var empty=document.createElement('li');empty.textContent='Nenhuma simulação salva.';list.appendChild(empty);return;}
-    simulations.forEach(function(item){
+    if(!visible.length){var missing=document.createElement('li');missing.textContent='Nenhuma simulação corresponde aos filtros.';list.appendChild(missing);return;}
+    visible.forEach(function(item){
       var row=document.createElement('li'),name=document.createElement('strong'),detail=document.createElement('p'),actions=document.createElement('div');
       name.textContent=item.name;detail.textContent=summary(item.snapshot);actions.className='sim-actions';
       [['Restaurar','data-sim-restore',function(){restore(item);}],['Atualizar com cálculo atual','data-sim-update',function(){updateSaved(item);}],['Renomear','data-sim-rename',function(){renameSaved(item);}],['Remover','data-sim-remove',function(){
@@ -214,7 +229,7 @@
     saving=active;
     if($('compare-export'))$('compare-export').disabled=active||!comparisonText;
     if($('save-sim')){$('save-sim').disabled=active;$('save-sim').textContent=active?'Salvando...':'Salvar simulação atual';}
-    document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],#sim-refresh,#sim-export,#sim-reset,#sim-import,#sim-import-file').forEach(function(button){button.disabled=active;});
+    document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],#sim-refresh,#sim-export,#sim-reset,#sim-import,#sim-import-file,#sim-search,#sim-mode,#sim-clear-filters').forEach(function(button){button.disabled=active;});
   }
   function storageChanged(){
     loadSaved();
@@ -346,6 +361,9 @@
       var locking=false;try{locking=!!(navigator.locks&&navigator.locks.request);}catch(error){}
       if(!locking&&$('sim-storage-note'))$('sim-storage-note').textContent='Neste navegador, use uma única aba para salvar simulações.';
     }
+    if($('sim-search'))$('sim-search').addEventListener('input',filterSaved);
+    if($('sim-mode'))$('sim-mode').addEventListener('change',filterSaved);
+    if($('sim-clear-filters'))$('sim-clear-filters').addEventListener('click',clearSavedFilters);
     if($('sim-refresh'))$('sim-refresh').addEventListener('click',refreshSaved);
     if($('sim-export'))$('sim-export').addEventListener('click',exportSaved);
     if($('sim-reset'))$('sim-reset').addEventListener('click',resetSaved);

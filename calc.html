@@ -199,6 +199,13 @@
     <p id="sim-import-help">Adiciona simulações após confirmação, sem substituir as atuais. Registros já presentes são ignorados; conflitos e excesso do limite de 10 recusam a cópia inteira. O arquivo é lido somente neste navegador.</p>
     <p id="sim-storage-note"></p>
     <p id="sim-feedback" role="status" aria-live="polite"></p>
+    <div class="calc-input-row">
+      <div class="calc-input-wrap"><label for="sim-search">Buscar simulação pelo nome</label><input id="sim-search" type="search" aria-describedby="sim-filter-help"></div>
+      <div class="calc-input-wrap"><label for="sim-mode">Modo da simulação salva</label><select id="sim-mode"><option value="">Todos os modos</option><option value="uso">Uso de resina</option><option value="comp">Componentes A:B</option></select></div>
+    </div>
+    <button type="button" class="preset-btn" id="sim-clear-filters">Limpar filtros da lista</button>
+    <p id="sim-filter-help">Os filtros afetam somente a lista abaixo. A comparação continua usando todas as simulações salvas.</p>
+    <p id="sim-count" role="status" aria-live="polite"></p>
     <ul id="sim-list"></ul>
     <h3 class="calc-section-title">Comparar simulações</h3>
     <p>Escolha dois registros do mesmo modo. Por padrão, componentes devem usar a mesma unidade. Para comparar massas em g e kg, escolha uma unidade comum.</p>

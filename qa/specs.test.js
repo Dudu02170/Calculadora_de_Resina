@@ -930,3 +930,73 @@ scenario('parcela menor salva compara e restaura sem mudar entradas e resultado 
  assert.equal((await componentAmounts(p))[1],'0,0 g (0.0%)');assert.deepEqual(await savedItems(p),saved);
  assert.equal(Number(await (await p.element('#comp-rb')).getAttribute('value')),1e-100);
 });
+
+const filteredSimulationIds=p=>p.driver.executeScript('return [...document.querySelectorAll("#sim-list [data-sim-restore]")].map(e=>e.getAttribute("data-sim-restore"))');
+scenario('busca e modo filtram simulacoes sem alterar calculo comparacao TXT ou armazenamento',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Café Mesa QA',10);await clickSave(p);await prepareProject(p,'Cafe\u0301 Balcao QA',20);await clickSave(p);
+ await p.click('label[for="calc-mode-comp"]');await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':300});await saveNamed(p,'Óleo componentes QA');
+ const saved=await savedItems(p),[component,second,first]=saved.items;
+ await chooseComparison(p,first.id,second.id);
+ await p.click('label[for="calc-mode-uso"]');await prepareProject(p,'Rascunho preservado QA',30);const fields=await currentCalculation(p);
+ const table=await p.driver.executeScript('return document.getElementById("compare-result").innerHTML');
+ const options=await p.driver.executeScript('return ["compare-first","compare-second"].map(id=>[...document.getElementById(id).options].map(o=>({value:o.value,text:o.textContent})))');
+ await watchRefreshWrites(p);
+ for(const query of ['  CAFE  ','café','CAFE\u0301']){
+  await p.fill('#sim-search',query);assert.deepEqual(await filteredSimulationIds(p),[second.id,first.id]);await p.waitText('#sim-count','2 de 3 simulações');
+ }
+ await p.select('#sim-mode','uso');assert.deepEqual(await filteredSimulationIds(p),[second.id,first.id]);
+ await p.select('#sim-mode','comp');assert.deepEqual(await filteredSimulationIds(p),[]);await p.waitText('#sim-list','Nenhuma simulação corresponde aos filtros.');
+ await p.fill('#sim-search','   ');assert.deepEqual(await filteredSimulationIds(p),[component.id]);await p.waitText('#sim-count','1 de 3 simulações');
+ await p.fill('#sim-search','<b id="qa-filter-text">');assert.deepEqual(await filteredSimulationIds(p),[]);assert.equal(await p.driver.executeScript('return document.getElementById("qa-filter-text")'),null);
+ await p.click('#sim-clear-filters');assert.deepEqual(await filteredSimulationIds(p),saved.items.map(i=>i.id));await p.waitText('#sim-count','3 de 3 simulações');
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'sim-search');
+ assert.equal(await (await p.element('#sim-search')).getAttribute('value'),'');assert.equal(await (await p.element('#sim-mode')).getAttribute('value'),'');
+ assert.equal(await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),table);
+ assert.deepEqual(await p.driver.executeScript('return ["compare-first","compare-second"].map(id=>[...document.getElementById(id).options].map(o=>({value:o.value,text:o.textContent})))'),options);
+ assert.equal(await (await p.element('#compare-first')).getAttribute('value'),first.id);assert.equal(await (await p.element('#compare-second')).getAttribute('value'),second.id);
+ assert.equal(await (await p.element('#compare-export')).isEnabled(),true);
+ assert.deepEqual(await savedItems(p),saved);await assertRefreshReadOnly(p,fields,'Rascunho preservado QA');
+});
+scenario('acoes da lista filtrada usam ID correto e filtro acompanha renomeacao refresh e remocao',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Alvo QA',10);await clickSave(p);await prepareProject(p,'Outro QA',20);await clickSave(p);
+ await p.click('label[for="calc-mode-comp"]');await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':300});await saveNamed(p,'Alvo componentes QA');
+ const saved=await savedItems(p),target=saved.items[2];
+ await p.fill('#sim-search','alvo');await p.select('#sim-mode','uso');assert.deepEqual(await filteredSimulationIds(p),[target.id]);await watchRefreshWrites(p);
+ await p.click('[data-sim-restore="'+target.id+'"]');await p.waitText('#uso-result-value','0,110');
+ assert.equal(await (await p.element('#rc-l')).getAttribute('value'),'10');assert.equal(await (await p.element('#sim-name')).getAttribute('value'),'Alvo QA');
+ const fields=await currentCalculation(p);await assertRefreshReadOnly(p,fields,'Alvo QA');
+ await renameTo(p,target.id,'Renomeado QA');assert.deepEqual(await filteredSimulationIds(p),[]);await p.waitText('#sim-count','0 de 3 simulações');
+ const renamed=await savedItems(p);assert.deepEqual(renamed.items,saved.items.map(i=>i.id===target.id?{...i,name:'Renomeado QA'}:i));
+ assert.deepEqual(await currentCalculation(p),fields);assert.equal(await (await p.element('#sim-name')).getAttribute('value'),'Alvo QA');
+ await p.click('#sim-refresh');await p.waitText('#sim-feedback','Lista atualizada');assert.deepEqual(await filteredSimulationIds(p),[]);
+ assert.equal(await (await p.element('#sim-search')).getAttribute('value'),'alvo');assert.equal(await (await p.element('#sim-mode')).getAttribute('value'),'uso');
+ await p.fill('#sim-search','renomeado');assert.deepEqual(await filteredSimulationIds(p),[target.id]);
+ await p.click('[data-sim-remove="'+target.id+'"]');const cancel=await p.driver.wait(until.alertIsPresent(),10000);await cancel.dismiss();assert.deepEqual(await savedItems(p),renamed);
+ await p.click('[data-sim-remove="'+target.id+'"]');await p.alert(/Remover a simulação/);await waitSaveIdle(p);await p.waitText('#sim-count','0 de 2 simulações');
+ const removed=await savedItems(p);assert.deepEqual(removed.items,renamed.items.filter(i=>i.id!==target.id));assert.deepEqual(await currentCalculation(p),fields);
+ assert.equal(await (await p.element('#sim-name')).getAttribute('value'),'Alvo QA');
+ assert.deepEqual((await p.driver.executeScript('return window.__qaRefreshWrites')).map(w=>w.method),['setItem','setItem']);
+ await p.click('#sim-clear-filters');assert.deepEqual(await filteredSimulationIds(p),removed.items.map(i=>i.id));
+});
+scenario('filtros ficam bloqueados durante gravacao sob Web Lock e retornam preservados apos salvar',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Primeira QA',10);await clickSave(p);const first=(await savedItems(p)).items[0];
+ await prepareProject(p,'Nova QA',20);await p.fill('#sim-search','primeira');await p.select('#sim-mode','uso');
+ const fields=await currentCalculation(p);
+ await p.driver.executeScript('navigator.locks.request(arguments[0],()=>new Promise(resolve=>{window.__qaFilterRelease=resolve}))',storageKey);
+ await p.driver.wait(()=>p.driver.executeScript('return typeof window.__qaFilterRelease==="function"'),10000);
+ try{
+  await p.click('#save-sim');await p.waitText('#save-sim','Salvando...');
+  for(const id of ['sim-search','sim-mode','sim-clear-filters'])assert.equal(await (await p.element('#'+id)).isEnabled(),false);
+  const list=await p.driver.executeScript('return document.getElementById("sim-list").innerHTML');
+  await p.driver.executeScript('document.getElementById("sim-search").dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("sim-mode").dispatchEvent(new Event("change",{bubbles:true}));');
+  assert.equal(await p.driver.executeScript('return document.getElementById("sim-list").innerHTML'),list);
+  assert.deepEqual((await savedItems(p)).items,[first]);
+  await p.driver.executeScript('window.__qaFilterRelease()');await waitSaveIdle(p);await p.waitText('#sim-feedback','Simulação salva');
+  const saved=await savedItems(p);assert.equal(saved.items.length,2);assert.deepEqual(saved.items[1],first);assert.equal(saved.items[0].name,'Nova QA');
+  assert.deepEqual(await filteredSimulationIds(p),[first.id]);await p.waitText('#sim-count','1 de 2 simulações');
+  assert.equal(await (await p.element('#sim-search')).getAttribute('value'),'primeira');assert.equal(await (await p.element('#sim-mode')).getAttribute('value'),'uso');
+  assert.deepEqual(await currentCalculation(p),fields);assert.equal(await (await p.element('#sim-name')).getAttribute('value'),'Nova QA');
+  for(const id of ['sim-search','sim-mode','sim-clear-filters'])assert.equal(await (await p.element('#'+id)).isEnabled(),true);
+  await p.click('#sim-clear-filters');assert.deepEqual(await filteredSimulationIds(p),saved.items.map(i=>i.id));
+ }finally{await p.driver.executeScript('if(window.__qaFilterRelease)window.__qaFilterRelease()');}
+});
