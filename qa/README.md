@@ -67,3 +67,6 @@ Baixar comparação (.txt) copia somente a tabela válida exibida, com nomes/ent
 
 ## Buscar e filtrar simulações salvas
 95 Selenium previstos: 92 anteriores intactos e três novos. Busca por nome normalizada e modo combinados, contagem/vazio/limpeza/foco, comparação/TXT/opções/cálculo/storage preservados; ações por ID em lista filtrada, renomeação/refresh/remoção sem perder campos ou atingir outro registro; filtros bloqueados sob Web Lock real e preservados após salvar. Suporte, fixtures, dependências e asserções anteriores intactos. Sintaxe e sete verificações do render real com DOM mínimo aprovadas; resultado integral/logs no Actions/PR #2. Não é validação de Tray/checkout, outro navegador ou backend Java. Critérios em CONTINUITY.md.
+
+## Ordenação por nome da lista salva
+98 Selenium previstos: três novos preservam os 95 anteriores. Conferem ordem salva versus nome/números/acentos, filtros/vazio/limpeza, comparação/TXT/rascunho/Storage intactos; ações por ID com renomeação/refresh/remoção; seletor bloqueado durante Web Lock e ordem reaplicada só na projeção. Quatro casos isolados do render real e sintaxe aprovados; conferir execução integral/logs no Actions/PR #2. Sem preferência persistida, schema/protocolo ou dependência nova. Critérios/limites em CONTINUITY.md.

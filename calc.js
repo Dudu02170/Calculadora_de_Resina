@@ -186,6 +186,7 @@
     var list=$('sim-list');if(!list)return;if(keepComparison!==true)comparisonOptions();list.replaceChildren();
     var query=simulationSearch($('sim-search')?$('sim-search').value:''),mode=$('sim-mode')?$('sim-mode').value:'';
     var visible=simulations.filter(function(item){return (!mode||item.snapshot.mode===mode)&&(!query||simulationSearch(item.name).includes(query));});
+    if($('sim-order')&&$('sim-order').value==='name')visible.sort(function(a,b){return a.name.localeCompare(b.name,'pt-BR',{sensitivity:'base',numeric:true});});
     if($('sim-count'))$('sim-count').textContent=visible.length+' de '+simulations.length+' simulações';
     if(!simulations.length){var empty=document.createElement('li');empty.textContent='Nenhuma simulação salva.';list.appendChild(empty);return;}
     if(!visible.length){var missing=document.createElement('li');missing.textContent='Nenhuma simulação corresponde aos filtros.';list.appendChild(missing);return;}
@@ -229,7 +230,7 @@
     saving=active;
     if($('compare-export'))$('compare-export').disabled=active||!comparisonText;
     if($('save-sim')){$('save-sim').disabled=active;$('save-sim').textContent=active?'Salvando...':'Salvar simulação atual';}
-    document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],#sim-refresh,#sim-export,#sim-reset,#sim-import,#sim-import-file,#sim-search,#sim-mode,#sim-clear-filters').forEach(function(button){button.disabled=active;});
+    document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],#sim-refresh,#sim-export,#sim-reset,#sim-import,#sim-import-file,#sim-search,#sim-mode,#sim-order,#sim-clear-filters').forEach(function(button){button.disabled=active;});
   }
   function storageChanged(){
     loadSaved();
@@ -363,6 +364,7 @@
     }
     if($('sim-search'))$('sim-search').addEventListener('input',filterSaved);
     if($('sim-mode'))$('sim-mode').addEventListener('change',filterSaved);
+    if($('sim-order'))$('sim-order').addEventListener('change',filterSaved);
     if($('sim-clear-filters'))$('sim-clear-filters').addEventListener('click',clearSavedFilters);
     if($('sim-refresh'))$('sim-refresh').addEventListener('click',refreshSaved);
     if($('sim-export'))$('sim-export').addEventListener('click',exportSaved);
