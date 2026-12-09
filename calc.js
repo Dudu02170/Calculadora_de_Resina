@@ -157,6 +157,13 @@
     if($('compare-export'))$('compare-export').disabled=saving;
     $('compare-feedback').textContent=target?'Comparação pronta. Componentes em '+target+'; 1 kg = 1.000 g. Os registros e os campos atuais não foram alterados.':'Comparação pronta. Os registros e os campos atuais não foram alterados.';
   }
+  function swapComparison(){
+    if(saving)return;
+    var first=$('compare-first'),second=$('compare-second');
+    if(!first.value||!second.value||first.value===second.value){compareSaved();return;}
+    var previous=first.value;first.value=second.value;second.value=previous;
+    compareSaved();
+  }
   function exportComparison(){
     if(saving||!comparisonText)return;
     var url,link;
@@ -230,7 +237,7 @@
     saving=active;
     if($('compare-export'))$('compare-export').disabled=active||!comparisonText;
     if($('save-sim')){$('save-sim').disabled=active;$('save-sim').textContent=active?'Salvando...':'Salvar simulação atual';}
-    document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],#sim-refresh,#sim-export,#sim-reset,#sim-import,#sim-import-file,#sim-search,#sim-mode,#sim-order,#sim-clear-filters').forEach(function(button){button.disabled=active;});
+    document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],#sim-refresh,#sim-export,#sim-reset,#sim-import,#sim-import-file,#sim-search,#sim-mode,#sim-order,#sim-clear-filters,#compare-swap').forEach(function(button){button.disabled=active;});
   }
   function storageChanged(){
     loadSaved();
@@ -371,6 +378,7 @@
     if($('sim-reset'))$('sim-reset').addEventListener('click',resetSaved);
     if($('sim-import'))$('sim-import').addEventListener('click',importSaved);
     if($('compare-export'))$('compare-export').addEventListener('click',exportComparison);
+    if($('compare-swap'))$('compare-swap').addEventListener('click',swapComparison);
     if($('compare-mass-unit'))$('compare-mass-unit').addEventListener('change',function(){clearComparison('Unidade de comparação alterada. Compare novamente.');});
     if($('compare-sim')){$('compare-sim').addEventListener('click',compareSaved);['compare-first','compare-second'].forEach(function(id){$(id).addEventListener('change',function(){clearComparison('Seleção alterada. Compare novamente.');});});}
   }

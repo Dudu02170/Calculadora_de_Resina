@@ -70,3 +70,6 @@ Baixar comparação (.txt) copia somente a tabela válida exibida, com nomes/ent
 
 ## Ordenação por nome da lista salva
 98 Selenium previstos: três novos preservam os 95 anteriores. Conferem ordem salva versus nome/números/acentos, filtros/vazio/limpeza, comparação/TXT/rascunho/Storage intactos; ações por ID com renomeação/refresh/remoção; seletor bloqueado durante Web Lock e ordem reaplicada só na projeção. Quatro casos isolados do render real e sintaxe aprovados; conferir execução integral/logs no Actions/PR #2. Sem preferência persistida, schema/protocolo ou dependência nova. Critérios/limites em CONTINUITY.md.
+
+## Inverter comparação de simulações
+Três Selenium novos (101 previstos, 98 anteriores intactos) cobrem teclado, inversão das colunas/TXT real e retorno, unidades comuns g/kg, validações de pares e Web Lock real. Conferem resultados independentes, filtros/ordem, rascunho, armazenamento completo e zero escrita de consulta. Botão/handler bloqueiam durante gravação/importação; fórmulas, suporte, fixtures, dependências e protocolo intactos. Critérios/limites em CONTINUITY.md; resultado/logs no Actions/PR #2.

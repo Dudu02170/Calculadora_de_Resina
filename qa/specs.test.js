@@ -1072,3 +1072,86 @@ scenario('ordenacao fica bloqueada durante Web Lock e reaplica projecao depois d
   assert.deepEqual(await filteredSimulationIds(p),[first.id,saved.items[0].id]);
  }finally{await p.driver.executeScript('if(window.__qaOrderRelease)window.__qaOrderRelease()');}
 });
+
+scenario('inverter comparacao de uso troca colunas e TXT sem alterar filtros registros ou rascunho',async p=>{
+ await p.open('/calc.html');
+ const firstName='<b id="qa-swap-name">Peça 10 QA</b>',secondName='Peça 20 QA';
+ await prepareProject(p,firstName,10);await clickSave(p);await prepareProject(p,secondName,20);await clickSave(p);
+ const saved=await savedItems(p),[second,first]=saved.items;
+ await chooseComparison(p,first.id,second.id);await prepareProject(p,'Rascunho da inversão QA',30);
+ await p.fill('#sim-search','peça');await p.select('#sim-mode','uso');await p.select('#sim-order','name');
+ const fields=await currentCalculation(p),list=await filteredSimulationIds(p);
+ await watchRefreshWrites(p);
+ await (await p.element('#compare-swap')).sendKeys(Key.ENTER);
+ assert.equal(await (await p.element('#compare-first')).getAttribute('value'),second.id);
+ assert.equal(await (await p.element('#compare-second')).getAttribute('value'),first.id);
+ assert.deepEqual(await p.driver.executeScript('return [...document.querySelectorAll("#compare-result thead th")].map(e=>e.textContent)'),['Dados',secondName,firstName]);
+ assert.deepEqual(await comparisonRows(p),[
+  ['Formato','Moldagem retangular','Moldagem retangular'],['Medidas','20 cm × 10 cm × 1 cm','10 cm × 10 cm × 1 cm'],
+  ['Densidade','1,1 g/ml','1,1 g/ml'],['Quantidade','0,220 kg','0,110 kg']
+ ]);
+ const text='Comparação de simulações salvas\n\nPrimeira simulação: '+secondName+'\nSegunda simulação: '+firstName+
+  '\n\nFormato:\n  Primeira: Moldagem retangular\n  Segunda: Moldagem retangular\n\nMedidas:\n  Primeira: 20 cm × 10 cm × 1 cm\n  Segunda: 10 cm × 10 cm × 1 cm\n\nDensidade:\n  Primeira: 1,1 g/ml\n  Segunda: 1,1 g/ml\n\nQuantidade:\n  Primeira: 0,220 kg\n  Segunda: 0,110 kg\n';
+ await downloadComparison(p,text);
+ assert.equal(await p.driver.executeScript('return document.getElementById("qa-swap-name")'),null);
+ assert.deepEqual(await filteredSimulationIds(p),list);assert.equal(await (await p.element('#sim-search')).getAttribute('value'),'peça');
+ assert.equal(await (await p.element('#sim-mode')).getAttribute('value'),'uso');assert.equal(await (await p.element('#sim-order')).getAttribute('value'),'name');
+ await p.click('#compare-swap');await downloadComparison(p,usoComparisonText(firstName,secondName));
+ assert.equal(await (await p.element('#compare-first')).getAttribute('value'),first.id);
+ assert.equal(await (await p.element('#compare-second')).getAttribute('value'),second.id);
+ assert.deepEqual(await savedItems(p),saved);await assertRefreshReadOnly(p,fields,'Rascunho da inversão QA');
+});
+scenario('inversao conserva unidade comum e recusa pares invalidos sem TXT obsoleto',async p=>{
+ await p.open('/calc.html');await p.click('label[for="calc-mode-comp"]');
+ await inputs(p,{'comp-ra':1,'comp-rb':1,'comp-total':200});await p.select('#comp-unit','g');await saveNamed(p,'Gramas QA');
+ await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':0.6});await p.select('#comp-unit','kg');await saveNamed(p,'Quilos QA');
+ await inputs(p,{'comp-ra':1,'comp-rb':1,'comp-total':90});await p.select('#comp-unit','ml');await saveNamed(p,'Volume QA');
+ const saved=await savedItems(p),[volume,kilos,grams]=saved.items,fields=await currentCalculation(p);await watchRefreshWrites(p);
+ await p.select('#compare-mass-unit','g');await chooseComparison(p,grams.id,kilos.id);await p.click('#compare-swap');
+ assert.equal(await (await p.element('#compare-mass-unit')).getAttribute('value'),'g');
+ assert.deepEqual(await comparisonRows(p),[
+  ['Unidade original','kg','g'],['Proporção A:B','2:1','1:1'],['Total','600,0 g','200,0 g'],
+  ['Componente A','400,0 g','100,0 g'],['Componente B','200,0 g','100,0 g']
+ ]);
+ await p.select('#compare-mass-unit','kg');await p.click('#compare-swap');
+ assert.deepEqual(await comparisonRows(p),[
+  ['Unidade original','g','kg'],['Proporção A:B','1:1','2:1'],['Total','0,200 kg','0,600 kg'],
+  ['Componente A','0,100 kg','0,400 kg'],['Componente B','0,100 kg','0,200 kg']
+ ]);
+ await chooseComparison(p,grams.id,volume.id);await p.click('#compare-swap');await p.waitText('#compare-feedback','ml não é convertido em massa');
+ assert.equal(await (await p.element('#compare-first')).getAttribute('value'),volume.id);
+ assert.equal(await (await p.element('#compare-second')).getAttribute('value'),grams.id);
+ assert.deepEqual(await comparisonRows(p),[]);assert.equal(await (await p.element('#compare-export')).isEnabled(),false);
+ await p.select('#compare-first',grams.id);await p.select('#compare-second',grams.id);await p.click('#compare-swap');await p.waitText('#compare-feedback','duas simulações diferentes');
+ assert.equal(await (await p.element('#compare-first')).getAttribute('value'),grams.id);assert.equal(await (await p.element('#compare-second')).getAttribute('value'),grams.id);
+ await p.select('#compare-first','');await p.click('#compare-swap');await p.waitText('#compare-feedback','Escolha duas simulações salvas');
+ assert.equal(await (await p.element('#compare-first')).getAttribute('value'),'');assert.equal(await (await p.element('#compare-second')).getAttribute('value'),grams.id);
+ assert.deepEqual(await comparisonRows(p),[]);assert.equal(await (await p.element('#compare-export')).isEnabled(),false);
+ assert.deepEqual(await savedItems(p),saved);await assertRefreshReadOnly(p,fields,'Volume QA');
+});
+scenario('inversao fica bloqueada durante gravacao e volta a comparar depois do Web Lock',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Primeira QA',10);await clickSave(p);await prepareProject(p,'Segunda QA',20);await clickSave(p);
+ const before=await savedItems(p),[second,first]=before.items;await chooseComparison(p,first.id,second.id);
+ await prepareProject(p,'Terceira QA',30);
+ const fields=await currentCalculation(p),table=await p.driver.executeScript('return document.getElementById("compare-result").innerHTML');
+ await p.driver.executeScript('navigator.locks.request(arguments[0],()=>new Promise(resolve=>{window.__qaSwapRelease=resolve}))',storageKey);
+ await p.driver.wait(()=>p.driver.executeScript('return typeof window.__qaSwapRelease==="function"'),10000);
+ try{
+  await p.click('#save-sim');await p.waitText('#save-sim','Salvando...');
+  assert.equal(await (await p.element('#compare-swap')).isEnabled(),false);
+  await p.driver.executeScript('document.getElementById("compare-swap").dispatchEvent(new Event("click",{bubbles:true}));');
+  assert.equal(await (await p.element('#compare-first')).getAttribute('value'),first.id);
+  assert.equal(await (await p.element('#compare-second')).getAttribute('value'),second.id);
+  assert.equal(await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),table);
+  assert.deepEqual(await savedItems(p),before);
+  await p.driver.executeScript('window.__qaSwapRelease()');await waitSaveIdle(p);await p.waitText('#sim-feedback','Simulação salva');
+  assert.equal(await (await p.element('#compare-swap')).isEnabled(),true);
+  const saved=await savedItems(p);assert.equal(saved.items.length,3);assert.deepEqual(saved.items.slice(1),before.items);
+  await watchRefreshWrites(p);await p.click('#compare-swap');
+  assert.equal(await (await p.element('#compare-first')).getAttribute('value'),second.id);
+  assert.equal(await (await p.element('#compare-second')).getAttribute('value'),first.id);
+  assert.deepEqual((await comparisonRows(p)).at(-1),['Quantidade','0,220 kg','0,110 kg']);
+  assert.equal(await (await p.element('#compare-export')).isEnabled(),true);
+  assert.deepEqual(await savedItems(p),saved);await assertRefreshReadOnly(p,fields,'Terceira QA');
+ }finally{await p.driver.executeScript('if(window.__qaSwapRelease)window.__qaSwapRelease()');}
+});

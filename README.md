@@ -89,3 +89,5 @@ Quando a diferença entre total e componente A arredonda o componente B para zer
 **Buscar simulações:** filtre a lista pelo nome (ignora caixa, acentos e espaços nas bordas) e pelo modo uso/componentes. A contagem mostra quantos registros estão visíveis; Limpar filtros restaura a lista. A busca não altera registros, campos atuais ou a comparação/TXT já exibidos, que continuam usando todos os registros salvos. Os filtros permanecem ao atualizar a lista ou gravar, mas não são salvos após recarga. Durante gravações ficam bloqueados.
 
 A lista salva pode ser exibida em **Ordem salva** ou por **Nome (A–Z)**, com números em ordem natural. A ordenação combina com os filtros e não altera o armazenamento ou a comparação. Limpar filtros mantém a ordem selecionada; recarregar volta ao padrão. Renomear ou salvar reaplica a ordenação somente na lista visível.
+
+Em Comparar simulações, **Inverter simulações** troca os dois lados e recalcula tabela/TXT sem alterar registros ou campos atuais. A unidade comum escolhida permanece; as mesmas validações de modo/unidade continuam valendo. A ação fica bloqueada durante gravações/importações.
