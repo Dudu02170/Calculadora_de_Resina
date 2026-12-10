@@ -200,7 +200,7 @@
     visible.forEach(function(item){
       var row=document.createElement('li'),name=document.createElement('strong'),detail=document.createElement('p'),actions=document.createElement('div');
       name.textContent=item.name;detail.textContent=summary(item.snapshot);actions.className='sim-actions';
-      [['Restaurar','data-sim-restore',function(){restore(item);}],['Atualizar com cálculo atual','data-sim-update',function(){updateSaved(item);}],['Renomear','data-sim-rename',function(){renameSaved(item);}],['Remover','data-sim-remove',function(){
+      [['Restaurar','data-sim-restore',function(){restore(item);}],['Atualizar com cálculo atual','data-sim-update',function(){updateSaved(item);}],['Renomear','data-sim-rename',function(){renameSaved(item);}],['Duplicar','data-sim-duplicate',function(){duplicateSaved(item);}],['Remover','data-sim-remove',function(){
         if(saving)return;
         if(confirm('Remover a simulação "'+item.name+'"?'))persist(simulations.filter(function(other){return other.id!==item.id;}),'Simulação removida.');
       }]].forEach(function(action){var button=document.createElement('button');button.type='button';button.className='preset-btn';button.textContent=action[0];button.setAttribute(action[1],item.id);button.addEventListener('click',action[2]);actions.appendChild(button);});
@@ -237,7 +237,7 @@
     saving=active;
     if($('compare-export'))$('compare-export').disabled=active||!comparisonText;
     if($('save-sim')){$('save-sim').disabled=active;$('save-sim').textContent=active?'Salvando...':'Salvar simulação atual';}
-    document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],#sim-refresh,#sim-export,#sim-reset,#sim-import,#sim-import-file,#sim-search,#sim-mode,#sim-order,#sim-clear-filters,#compare-swap').forEach(function(button){button.disabled=active;});
+    document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],[data-sim-duplicate],#sim-refresh,#sim-export,#sim-reset,#sim-import,#sim-import-file,#sim-search,#sim-mode,#sim-order,#sim-clear-filters,#compare-swap').forEach(function(button){button.disabled=active;});
   }
   function storageChanged(){
     loadSaved();
@@ -325,6 +325,18 @@
     var name=$('sim-name').value.trim().slice(0,60)||(s.mode==='uso'?shapes[s.shape][0]:'Componentes A:B');
     var item={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),name:name,snapshot:s};
     persist([item].concat(simulations),'Simulação salva neste navegador.');
+  }
+  function duplicateSaved(item){
+    if(saving)return;
+    if(simulations.length>=10){feedback('Limite de 10 simulações atingido. Remova uma para duplicar outra.');return;}
+    var name=prompt('Nome da cópia (1 a 60 caracteres):',('Cópia de '+item.name).slice(0,60));
+    if(name===null){feedback('Duplicação cancelada. Os registros não foram alterados.');return;}
+    name=name.trim();
+    if(!name||name.length>60){feedback('Informe um nome de 1 a 60 caracteres. Os registros não foram alterados.');return;}
+    var copy=copyItem(item),base=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),id=base,index=1;
+    while(simulations.some(function(current){return current.id===id;}))id=base+'-'+index++;
+    copy.id=id;copy.name=name;
+    persist([copy].concat(simulations),'Simulação duplicada. Os campos atuais e o registro original foram mantidos.');
   }
   function updateSaved(item){
     if(saving)return;

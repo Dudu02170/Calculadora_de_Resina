@@ -73,3 +73,6 @@ Baixar comparação (.txt) copia somente a tabela válida exibida, com nomes/ent
 
 ## Inverter comparação de simulações
 Três Selenium novos (101 previstos, 98 anteriores intactos) cobrem teclado, inversão das colunas/TXT real e retorno, unidades comuns g/kg, validações de pares e Web Lock real. Conferem resultados independentes, filtros/ordem, rascunho, armazenamento completo e zero escrita de consulta. Botão/handler bloqueiam durante gravação/importação; fórmulas, suporte, fixtures, dependências e protocolo intactos. Critérios/limites em CONTINUITY.md; resultado/logs no Actions/PR #2.
+
+## Duplicação de simulações salvas
+Três Selenium novos (104 previstos, 101 anteriores intactos) cobrem duplicação do snapshot salvo com ID/nome próprios e cálculo atual intacto, nome literal/filtros/ordem/recarga, cancelamento/nome inválido/limite dez, falha de Storage e retry, Web Lock real e revisão externa preparada antes da escrita. Fórmulas, suporte, fixtures, dependências e protocolo de persistência intactos. Critérios/limites em CONTINUITY.md; conferir resultado integral/logs no Actions/PR #2. Não valida Tray/checkout nem sincronização automática.

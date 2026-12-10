@@ -91,3 +91,5 @@ Quando a diferença entre total e componente A arredonda o componente B para zer
 A lista salva pode ser exibida em **Ordem salva** ou por **Nome (A–Z)**, com números em ordem natural. A ordenação combina com os filtros e não altera o armazenamento ou a comparação. Limpar filtros mantém a ordem selecionada; recarregar volta ao padrão. Renomear ou salvar reaplica a ordenação somente na lista visível.
 
 Em Comparar simulações, **Inverter simulações** troca os dois lados e recalcula tabela/TXT sem alterar registros ou campos atuais. A unidade comum escolhida permanece; as mesmas validações de modo/unidade continuam valendo. A ação fica bloqueada durante gravações/importações.
+
+**Duplicar simulação:** cria uma cópia das entradas salvas com novo nome/ID, sem restaurar ou alterar o cálculo atual. O original é mantido. A cópia ocupa uma das dez posições e segue os mesmos filtros, ordenação e cuidados de gravação das outras ações. Não copia resultados prontos: os valores continuam calculados a partir das entradas.

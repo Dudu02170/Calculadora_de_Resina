@@ -1155,3 +1155,68 @@ scenario('inversao fica bloqueada durante gravacao e volta a comparar depois do 
   assert.deepEqual(await savedItems(p),saved);await assertRefreshReadOnly(p,fields,'Terceira QA');
  }finally{await p.driver.executeScript('if(window.__qaSwapRelease)window.__qaSwapRelease()');}
 });
+
+scenario('duplicar usa snapshot salvo e nome literal sem restaurar ou alterar calculo atual e original',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Original QA',10);await clickSave(p);
+ await prepareProject(p,'Outra QA',20);await clickSave(p);
+ const before=await savedItems(p),original=before.items[1];
+ await chooseComparison(p,original.id,before.items[0].id);await prepareProject(p,'Rascunho preservado QA',30);
+ await p.fill('#sim-search','original');await p.select('#sim-mode','uso');await p.select('#sim-order','name');
+ const fields=await currentCalculation(p);await watchRefreshWrites(p);
+ await p.click('[data-sim-duplicate="'+original.id+'"]');await p.alert(/Nome da cópia/,'<b id="qa-duplicate">Cópia QA</b> 😊');await waitSaveIdle(p);
+ await p.waitText('#sim-feedback','Simulação duplicada');
+ const after=await savedItems(p),copy=after.items[0];
+ assert.notEqual(copy.id,original.id);assert.equal(new Set(after.items.map(i=>i.id)).size,3);
+ assert.deepEqual(copy.snapshot,original.snapshot);assert.equal(copy.name,'<b id="qa-duplicate">Cópia QA</b> 😊');
+ assert.deepEqual(after.items.slice(1),before.items);assert.deepEqual(await currentCalculation(p),fields);
+ assert.equal(await (await p.element('#sim-name')).getAttribute('value'),'Rascunho preservado QA');
+ assert.equal(await (await p.element('#sim-search')).getAttribute('value'),'original');
+ assert.equal(await (await p.element('#sim-mode')).getAttribute('value'),'uso');assert.equal(await (await p.element('#sim-order')).getAttribute('value'),'name');
+ assert.deepEqual(await filteredSimulationIds(p),[original.id]);assert.deepEqual(await comparisonRows(p),[]);
+ assert.equal(await (await p.element('#compare-export')).isEnabled(),false);
+ await p.click('#sim-clear-filters');await p.waitText('#sim-list',copy.name);
+ assert.equal(await p.driver.executeScript('return document.getElementById("qa-duplicate")'),null);
+ assert.deepEqual(await p.driver.executeScript('return window.__qaRefreshWrites.map(w=>w.method)'),['setItem']);
+ await p.driver.navigate().refresh();await p.element('#sim-list');assert.deepEqual(await savedItems(p),after);
+});
+scenario('duplicacao cancela recusa nome invalido respeita limite e recupera falha de escrita',async p=>{
+ await p.open('/calc.html');await p.click('label[for="calc-mode-comp"]');
+ await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':600});await p.select('#comp-unit','g');await saveNamed(p,'Componentes QA');
+ const before=await savedItems(p),original=before.items[0],fields=await currentCalculation(p);await watchRefreshWrites(p);
+ await p.click('[data-sim-duplicate="'+original.id+'"]');const cancel=await p.driver.wait(until.alertIsPresent(),10000);await cancel.dismiss();
+ await p.waitText('#sim-feedback','Duplicação cancelada');
+ for(const name of ['   ','X'.repeat(61)]){
+  await p.click('[data-sim-duplicate="'+original.id+'"]');await p.alert(/Nome da cópia/,name);await p.waitText('#sim-feedback','Informe um nome');
+ }
+ assert.deepEqual(await savedItems(p),before);await assertRefreshReadOnly(p,fields,'Componentes QA');
+ await p.driver.executeScript(`const target=arguments[0];window.__qaDuplicateSet=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key===target)throw Error('QA quota');return window.__qaDuplicateSet.call(this,key,value);};`,storageKey);
+ // Falha só no Storage desta sessão; restauração permite repetir a mesma ação.
+ await p.click('[data-sim-duplicate="'+original.id+'"]');await p.alert(/Nome da cópia/,'Cópia dos componentes QA');await waitSaveIdle(p);
+ await p.waitText('#sim-feedback','Não foi possível salvar');assert.deepEqual(await savedItems(p),before);assert.deepEqual(await currentCalculation(p),fields);
+ await p.driver.executeScript('Storage.prototype.setItem=window.__qaDuplicateSet');
+ await p.click('[data-sim-duplicate="'+original.id+'"]');await p.alert(/Nome da cópia/,'Cópia dos componentes QA');await waitSaveIdle(p);
+ const copied=await savedItems(p);assert.equal(copied.items.length,2);assert.deepEqual(copied.items[0].snapshot,original.snapshot);assert.deepEqual(copied.items[1],original);
+ const full=Array.from({length:10},(_,i)=>importItem('copy-limit-'+i,'Molde '+i+' QA'));
+ await p.driver.executeScript('localStorage.setItem(arguments[0],arguments[1])',storageKey,copyPayload(full));await p.click('#sim-refresh');
+ const limit=await savedItems(p);await p.click('[data-sim-duplicate="copy-limit-0"]');await p.waitText('#sim-feedback','Limite de 10 simulações');
+ assert.deepEqual(await savedItems(p),limit);assert.deepEqual(await currentCalculation(p),fields);
+});
+scenario('duplicacao bloqueia outras acoes durante Web Lock e recusa revisao externa sem sobrescrever',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Original QA',10);await clickSave(p);
+ const before=await savedItems(p),original=before.items[0];await prepareProject(p,'Rascunho QA',30);
+ const fields=await currentCalculation(p);
+ await p.driver.executeScript('navigator.locks.request(arguments[0],()=>new Promise(resolve=>{window.__qaDuplicateRelease=resolve}))',storageKey);
+ await p.driver.wait(()=>p.driver.executeScript('return typeof window.__qaDuplicateRelease==="function"'),10000);
+ try{
+  await p.click('[data-sim-duplicate="'+original.id+'"]');await p.alert(/Nome da cópia/,'Cópia esperando QA');await p.waitText('#save-sim','Salvando...');
+  assert.equal(await (await p.element('[data-sim-duplicate="'+original.id+'"]')).isEnabled(),false);
+  await p.driver.executeScript('document.querySelector("[data-sim-duplicate]").dispatchEvent(new Event("click",{bubbles:true}));');
+  assert.deepEqual(await savedItems(p),before);
+  const external={version:1,items:[{...original,name:'Atualizada externamente QA'}]};
+  await p.driver.executeScript('localStorage.setItem(arguments[0],arguments[1]);window.__qaDuplicateRelease()',storageKey,JSON.stringify(external));
+  await waitSaveIdle(p);await p.waitText('#sim-feedback','A lista foi alterada em outra aba');
+  assert.deepEqual(await savedItems(p),external);assert.deepEqual(await currentCalculation(p),fields);
+  assert.equal(await (await p.element('#sim-name')).getAttribute('value'),'Rascunho QA');
+  assert.equal(await (await p.element('[data-sim-duplicate="'+original.id+'"]')).isEnabled(),true);
+ }finally{await p.driver.executeScript('if(window.__qaDuplicateRelease)window.__qaDuplicateRelease()');}
+});
