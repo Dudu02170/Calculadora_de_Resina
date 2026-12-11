@@ -76,3 +76,13 @@ Três Selenium novos (101 previstos, 98 anteriores intactos) cobrem teclado, inv
 
 ## Duplicação de simulações salvas
 Três Selenium novos (104 previstos, 101 anteriores intactos) cobrem duplicação do snapshot salvo com ID/nome próprios e cálculo atual intacto, nome literal/filtros/ordem/recarga, cancelamento/nome inválido/limite dez, falha de Storage e retry, Web Lock real e revisão externa preparada antes da escrita. Fórmulas, suporte, fixtures, dependências e protocolo de persistência intactos. Critérios/limites em CONTINUITY.md; conferir resultado integral/logs no Actions/PR #2. Não valida Tray/checkout nem sincronização automática.
+
+
+## Baixar JSON de uma única simulação
+Baixar JSON em cada registro solicita simulacao-resina.json UTF-8 com version:1/items e somente aquele ID/nome/snapshot reconhecido. Compatível com Importar cópia existente, sem incluir outras simulações ou resultados prontos. Usa a lista carregada em memória, não os campos atuais nem uma nova leitura de Storage; atualizar lista continua explícito para receber alterações externas. Não é uma cópia completa para recuperar armazenamento inválido: Baixar cópia local mantém seu fluxo anterior.
+
+Download não restaura, grava, renomeia ou altera filtros/ordem/comparação/TXT/rascunho. Erro de criação/solicitação informa falha, mantém dados e permite repetir. Link temporário é removido e URL é liberada. Botão/handler ficam bloqueados durante gravação ou leitura de importação, como as outras ações.
+
+Aceitação: três Selenium novos, 107 previstos com os 104 anteriores intactos. Uso com nome literal e rascunho diferente baixa JSON real com getItem negado, zero leituras/escritas, comparação/filtros/ordem/rascunho preservados. Componentes g/ml/kg baixam snapshots literais; arquivo realmente baixado é reimportado após remover só seu registro e repetir não duplica, com recálculo de referência. Falha de URL/recuperação, Web Lock real e leitura local de importação retida verificam bloqueio de eventos e retomada, sem downloads/escritas indevidos. Suporte, fixtures, fórmulas, schema/protocolo e dependências intactos; conferir resultado/logs integrais no Actions/PR #2.
+
+Limites: cópia do registro na lista carregada, que pode estar desatualizada até Atualizar lista salva; não sincroniza outras abas ou garante conclusão do download. UI/Storage/Web Lock/downloads reais em Chrome isolado; falhas negativas e retenção de File.text controladas só nos testes. Até dez registros, sem backend Java existente, Tray/checkout, outros navegadores/file://, dado real, serviço/dependência nova ou migração. Branch feat/simulacoes-salvas dependente do PR #1 aberto, fora da main e sem merge/force-push. Executar cd qa && npm install && npm test.

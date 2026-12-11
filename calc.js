@@ -200,7 +200,7 @@
     visible.forEach(function(item){
       var row=document.createElement('li'),name=document.createElement('strong'),detail=document.createElement('p'),actions=document.createElement('div');
       name.textContent=item.name;detail.textContent=summary(item.snapshot);actions.className='sim-actions';
-      [['Restaurar','data-sim-restore',function(){restore(item);}],['Atualizar com cálculo atual','data-sim-update',function(){updateSaved(item);}],['Renomear','data-sim-rename',function(){renameSaved(item);}],['Duplicar','data-sim-duplicate',function(){duplicateSaved(item);}],['Remover','data-sim-remove',function(){
+      [['Restaurar','data-sim-restore',function(){restore(item);}],['Atualizar com cálculo atual','data-sim-update',function(){updateSaved(item);}],['Renomear','data-sim-rename',function(){renameSaved(item);}],['Duplicar','data-sim-duplicate',function(){duplicateSaved(item);}],['Baixar JSON','data-sim-export',function(){exportSimulation(item);}],['Remover','data-sim-remove',function(){
         if(saving)return;
         if(confirm('Remover a simulação "'+item.name+'"?'))persist(simulations.filter(function(other){return other.id!==item.id;}),'Simulação removida.');
       }]].forEach(function(action){var button=document.createElement('button');button.type='button';button.className='preset-btn';button.textContent=action[0];button.setAttribute(action[1],item.id);button.addEventListener('click',action[2]);actions.appendChild(button);});
@@ -237,7 +237,7 @@
     saving=active;
     if($('compare-export'))$('compare-export').disabled=active||!comparisonText;
     if($('save-sim')){$('save-sim').disabled=active;$('save-sim').textContent=active?'Salvando...':'Salvar simulação atual';}
-    document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],[data-sim-duplicate],#sim-refresh,#sim-export,#sim-reset,#sim-import,#sim-import-file,#sim-search,#sim-mode,#sim-order,#sim-clear-filters,#compare-swap').forEach(function(button){button.disabled=active;});
+    document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],[data-sim-duplicate],[data-sim-export],#sim-refresh,#sim-export,#sim-reset,#sim-import,#sim-import-file,#sim-search,#sim-mode,#sim-order,#sim-clear-filters,#compare-swap').forEach(function(button){button.disabled=active;});
   }
   function storageChanged(){
     loadSaved();
@@ -282,6 +282,21 @@
       setTimeout(function(){URL.revokeObjectURL(url);},1000);
       feedback('Download solicitado. Guarde a cópia antes de reiniciar uma lista inválida.');
     }catch(error){if(url)URL.revokeObjectURL(url);feedback('Não foi possível baixar a cópia neste navegador. Os dados não foram alterados.');}
+  }
+  function exportSimulation(item){
+    if(saving)return;
+    var url,link;
+    try{
+      var raw=JSON.stringify({version:1,items:[copyItem(item)]},null,2)+'\n';
+      url=URL.createObjectURL(new Blob([raw],{type:'application/json;charset=utf-8'}));
+      link=document.createElement('a');link.href=url;link.download='simulacao-resina.json';link.hidden=true;
+      document.body.appendChild(link);link.click();
+      setTimeout(function(){URL.revokeObjectURL(url);},1000);
+      feedback('Download da simulação solicitado. A cópia contém somente o registro da lista carregada.');
+    }catch(error){
+      if(url)URL.revokeObjectURL(url);
+      feedback('Não foi possível baixar esta simulação. Os registros e os campos foram mantidos. Tente novamente.');
+    }finally{if(link)link.remove();}
   }
   function resetSaved(){
     if(saving||readable||typeof recoveryRaw!=='string')return;

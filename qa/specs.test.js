@@ -1220,3 +1220,106 @@ scenario('duplicacao bloqueia outras acoes durante Web Lock e recusa revisao ext
   assert.equal(await (await p.element('[data-sim-duplicate="'+original.id+'"]')).isEnabled(),true);
  }finally{await p.driver.executeScript('if(window.__qaDuplicateRelease)window.__qaDuplicateRelease()');}
 });
+
+
+async function downloadSingleSimulation(p,id){
+ const before=new Set(await readdir(p.downloadDir));
+ await p.click('[data-sim-export="'+id+'"]');await p.waitText('#sim-feedback','Download da simulação solicitado.');
+ const name=await p.driver.wait(async()=>{
+  for(const name of await readdir(p.downloadDir)){
+   if(before.has(name)||!/^simulacao-resina(?: \(\d+\))?\.json$/.test(name))continue;
+   try{JSON.parse(await readFile(join(p.downloadDir,name),'utf8'));return name;}catch{}
+  }
+  return false;
+ },10000,'JSON individual concluído pelo Chrome');
+ const file=join(p.downloadDir,name);return {file,data:JSON.parse(await readFile(file,'utf8'))};
+}
+scenario('JSON individual copia somente snapshot salvo literal sem ler Storage alterar rascunho filtros ou comparacao',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'<b id="qa-single-json">Molde QA</b> 😊',10);await clickSave(p);
+ await prepareProject(p,'Outro QA',20);await clickSave(p);
+ const before=await savedItems(p),[other,original]=before.items;
+ await chooseComparison(p,original.id,other.id);await prepareProject(p,'Rascunho JSON QA',30);
+ await p.fill('#sim-search','molde');await p.select('#sim-mode','uso');await p.select('#sim-order','name');
+ const fields=await currentCalculation(p),list=await filteredSimulationIds(p),table=await p.driver.executeScript('return document.getElementById("compare-result").innerHTML');
+ await watchRefreshWrites(p);
+ await p.driver.executeScript(`window.__qaSingleGet=Storage.prototype.getItem;window.__qaSingleReads=0;
+  Storage.prototype.getItem=function(key){if(this===localStorage){window.__qaSingleReads++;throw new DOMException("QA leitura","SecurityError");}return window.__qaSingleGet.call(this,key);};`);
+ let exported;
+ try{
+  exported=await downloadSingleSimulation(p,original.id);
+  assert.deepEqual(exported.data,{version:1,items:[original]});
+  assert.equal(await p.driver.executeScript('return window.__qaSingleReads'),0);
+ }finally{await p.driver.executeScript('Storage.prototype.getItem=window.__qaSingleGet');}
+ assert.deepEqual(await savedItems(p),before);await assertRefreshReadOnly(p,fields,'Rascunho JSON QA');
+ assert.deepEqual(await filteredSimulationIds(p),list);
+ assert.equal(await (await p.element('#sim-search')).getAttribute('value'),'molde');
+ assert.equal(await (await p.element('#sim-mode')).getAttribute('value'),'uso');assert.equal(await (await p.element('#sim-order')).getAttribute('value'),'name');
+ assert.equal(await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),table);
+ assert.equal(await (await p.element('#compare-export')).isEnabled(),true);
+ assert.equal(await p.driver.executeScript('return document.getElementById("qa-single-json")'),null);
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("a[download]").length'),0);
+});
+scenario('JSON individual preserva g ml e kg e arquivo realmente baixado reimporta apenas a simulacao removida',async p=>{
+ await p.open('/calc.html');await p.click('label[for="calc-mode-comp"]');
+ for(const unit of ['g','ml','kg']){
+  await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':unit==='kg'?0.6:600});await p.select('#comp-unit',unit);await saveNamed(p,'Componentes '+unit+' QA');
+ }
+ const before=await savedItems(p),fields=await currentCalculation(p),files=new Map();await watchRefreshWrites(p);
+ for(const item of before.items){
+  const exported=await downloadSingleSimulation(p,item.id);assert.deepEqual(exported.data,{version:1,items:[item]});files.set(item.snapshot.unit,exported);
+ }
+ assert.deepEqual(await savedItems(p),before);await assertRefreshReadOnly(p,fields,'Componentes kg QA');
+ const grams=before.items.find(i=>i.snapshot.unit==='g'),file=files.get('g').file;
+ await p.click('[data-sim-remove="'+grams.id+'"]');await p.alert(/Remover a simulação/);await waitSaveIdle(p);
+ const remaining=await savedItems(p);assert.deepEqual(remaining.items,before.items.filter(i=>i.id!==grams.id));
+ await (await p.element('#sim-import-file')).sendKeys(file);await importChosen(p,1);
+ const imported=await savedItems(p);assert.deepEqual(imported.items,[grams,...remaining.items]);
+ assert.deepEqual(await currentCalculation(p),fields);assert.equal(await (await p.element('#sim-name')).getAttribute('value'),'Componentes kg QA');
+ const writes=await p.driver.executeScript('return window.__qaRefreshWrites.length');assert.equal(writes,2);
+ await (await p.element('#sim-import-file')).sendKeys(file);await p.click('#sim-import');await waitSaveIdle(p);await p.waitText('#sim-feedback','Nenhuma simulação nova');
+ assert.deepEqual(await savedItems(p),imported);assert.equal(await p.driver.executeScript('return window.__qaRefreshWrites.length'),writes);
+ await p.click('[data-sim-restore="'+grams.id+'"]');await p.waitText('#comp-result','400,0 g');await p.waitText('#comp-result','200,0 g');
+ await p.driver.navigate().refresh();await p.element('#sim-list');assert.deepEqual(await savedItems(p),imported);
+});
+scenario('JSON individual recupera falha de URL e bloqueia evento durante gravacao e leitura de importacao',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Original JSON QA',10);await clickSave(p);
+ const before=await savedItems(p),original=before.items[0];await prepareProject(p,'Rascunho protegido QA',30);
+ const fields=await currentCalculation(p),files=await readdir(p.downloadDir);await watchRefreshWrites(p);
+ await p.driver.executeScript('window.__qaSingleURL=URL.createObjectURL;URL.createObjectURL=()=>{throw Error("QA URL")};');
+ try{
+  await p.click('[data-sim-export="'+original.id+'"]');await p.waitText('#sim-feedback','Não foi possível baixar esta simulação.');
+  assert.deepEqual(await readdir(p.downloadDir),files);assert.deepEqual(await savedItems(p),before);await assertRefreshReadOnly(p,fields,'Rascunho protegido QA');
+ }finally{await p.driver.executeScript('URL.createObjectURL=window.__qaSingleURL');}
+ assert.deepEqual((await downloadSingleSimulation(p,original.id)).data,{version:1,items:[original]});
+ await p.driver.executeScript('navigator.locks.request(arguments[0],()=>new Promise(resolve=>{window.__qaSingleRelease=resolve}))',storageKey);
+ await p.driver.wait(()=>p.driver.executeScript('return typeof window.__qaSingleRelease==="function"'),10000);
+ const beforeWriteFiles=await readdir(p.downloadDir);
+ try{
+  await p.click('#save-sim');await p.waitText('#save-sim','Salvando...');
+  assert.equal(await (await p.element('[data-sim-export="'+original.id+'"]')).isEnabled(),false);
+  await p.driver.executeScript('document.querySelector("[data-sim-export]").dispatchEvent(new Event("click",{bubbles:true}));');
+  assert.deepEqual(await readdir(p.downloadDir),beforeWriteFiles);assert.deepEqual(await savedItems(p),before);
+  await p.driver.executeScript('window.__qaSingleRelease()');await waitSaveIdle(p);
+ }finally{await p.driver.executeScript('if(window.__qaSingleRelease)window.__qaSingleRelease()');}
+ const saved=await savedItems(p);assert.equal(saved.items.length,2);assert.deepEqual(saved.items[1],original);
+ assert.deepEqual((await downloadSingleSimulation(p,original.id)).data,{version:1,items:[original]});
+ // Retém somente a leitura do arquivo local; o texto real é lido ao liberar.
+ await chooseCopy(p,copyPayload([importItem('single-import-qa','Importada para bloqueio QA')]));
+ await p.driver.executeScript(`window.__qaSingleFileText=File.prototype.text;
+  File.prototype.text=function(){const file=this;return new Promise(resolve=>{window.__qaSingleFileRelease=()=>resolve(window.__qaSingleFileText.call(file));});};`);
+ await p.click('#sim-import');await p.waitText('#sim-feedback','Lendo cópia local...');
+ const beforeReadFiles=await readdir(p.downloadDir);
+ try{
+  assert.equal(await (await p.element('[data-sim-export="'+original.id+'"]')).isEnabled(),false);
+  await p.driver.executeScript('document.querySelector("[data-sim-export]").dispatchEvent(new Event("click",{bubbles:true}));');
+  assert.deepEqual(await readdir(p.downloadDir),beforeReadFiles);assert.deepEqual(await savedItems(p),saved);
+  await p.driver.executeScript('File.prototype.text=window.__qaSingleFileText;window.__qaSingleFileRelease()');
+  const cancel=await p.driver.wait(until.alertIsPresent(),10000);assert.match(await cancel.getText(),/Adicionar 1 simulação/);await cancel.dismiss();
+  await waitSaveIdle(p);await p.waitText('#sim-feedback','Importação cancelada.');
+ }finally{await p.driver.executeScript('File.prototype.text=window.__qaSingleFileText;if(window.__qaSingleFileRelease)window.__qaSingleFileRelease()');}
+ assert.equal(await (await p.element('[data-sim-export="'+original.id+'"]')).isEnabled(),true);
+ assert.deepEqual((await downloadSingleSimulation(p,original.id)).data,{version:1,items:[original]});
+ assert.deepEqual(await savedItems(p),saved);assert.deepEqual(await currentCalculation(p),fields);
+ assert.equal(await (await p.element('#sim-name')).getAttribute('value'),'Rascunho protegido QA');
+ assert.deepEqual(await p.driver.executeScript('return window.__qaRefreshWrites.map(w=>w.method)'),['setItem']);
+});

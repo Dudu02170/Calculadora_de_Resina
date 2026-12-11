@@ -93,3 +93,5 @@ A lista salva pode ser exibida em **Ordem salva** ou por **Nome (A–Z)**, com n
 Em Comparar simulações, **Inverter simulações** troca os dois lados e recalcula tabela/TXT sem alterar registros ou campos atuais. A unidade comum escolhida permanece; as mesmas validações de modo/unidade continuam valendo. A ação fica bloqueada durante gravações/importações.
 
 **Duplicar simulação:** cria uma cópia das entradas salvas com novo nome/ID, sem restaurar ou alterar o cálculo atual. O original é mantido. A cópia ocupa uma das dez posições e segue os mesmos filtros, ordenação e cuidados de gravação das outras ações. Não copia resultados prontos: os valores continuam calculados a partir das entradas.
+
+**Baixar JSON**, em cada simulação, solicita uma cópia somente daquele registro da lista carregada, compatível com **Importar cópia**. Preserva ID, nome e entradas salvas, sem incluir outras simulações ou alterar cálculo/comparação. A ação não relê Storage; use **Atualizar lista salva** para buscar alterações de outra aba antes de copiar. **Baixar cópia local** continua exportando o conteúdo completo armazenado, inclusive inválido.
