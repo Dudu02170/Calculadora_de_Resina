@@ -1323,3 +1323,103 @@ scenario('JSON individual recupera falha de URL e bloqueia evento durante gravac
  assert.equal(await (await p.element('#sim-name')).getAttribute('value'),'Rascunho protegido QA');
  assert.deepEqual(await p.driver.executeScript('return window.__qaRefreshWrites.map(w=>w.method)'),['setItem']);
 });
+
+scenario('compara primeira salva com calculo atual sem gravar ler Storage ou alterar rascunho e exporta TXT identificado',async p=>{
+ await p.open('/calc.html');const name='<b id="qa-current-name">Molde & café QA</b>';
+ await prepareProject(p,name,10);await clickSave(p);await prepareProject(p,'Outra salva QA',20);await clickSave(p);
+ const saved=await savedItems(p),[other,original]=saved.items;
+ await chooseComparison(p,original.id,other.id);await prepareProject(p,'Rascunho atual QA',30);
+ const fields=await currentCalculation(p);await watchRefreshWrites(p);
+ await p.driver.executeScript(`window.__qaCurrentGet=Storage.prototype.getItem;window.__qaCurrentReads=0;
+  Storage.prototype.getItem=function(key){if(this===localStorage){window.__qaCurrentReads++;throw new DOMException("QA leitura","SecurityError");}return window.__qaCurrentGet.call(this,key);};`);
+ const expected='Comparação de simulação salva com cálculo atual\n\nPrimeira simulação: '+name+'\nSegunda simulação: Cálculo atual (não salvo)\n\nFormato:\n  Primeira: Moldagem retangular\n  Segunda: Moldagem retangular\n\nMedidas:\n  Primeira: 10 cm × 10 cm × 1 cm\n  Segunda: 30 cm × 10 cm × 1 cm\n\nDensidade:\n  Primeira: 1,1 g/ml\n  Segunda: 1,1 g/ml\n\nQuantidade:\n  Primeira: 0,110 kg\n  Segunda: 0,330 kg\n';
+ try{
+  await (await p.element('#compare-current')).sendKeys(Key.ENTER);await p.waitText('#compare-feedback','Comparação pronta');
+  assert.deepEqual(await comparisonRows(p),[
+   ['Formato','Moldagem retangular','Moldagem retangular'],['Medidas','10 cm × 10 cm × 1 cm','30 cm × 10 cm × 1 cm'],
+   ['Densidade','1,1 g/ml','1,1 g/ml'],['Quantidade','0,110 kg','0,330 kg']
+  ]);
+  assert.deepEqual(await p.driver.executeScript('return [...document.querySelectorAll("#compare-result thead th")].map(e=>e.textContent)'),['Dados',name,'Cálculo atual (não salvo)']);
+  assert.equal(await p.driver.executeScript('return document.getElementById("qa-current-name")'),null);
+  assert.equal(await (await p.element('#compare-swap')).isEnabled(),false);
+  const table=await p.driver.executeScript('return document.getElementById("compare-result").innerHTML');
+  await p.driver.executeScript('document.getElementById("compare-swap").dispatchEvent(new Event("click",{bubbles:true}));');
+  await p.fill('#sim-search','molde');await p.select('#sim-mode','uso');await p.select('#sim-order','name');
+  assert.equal(await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),table);
+  assert.deepEqual(await filteredSimulationIds(p),[original.id]);
+  assert.equal(await (await p.element('#compare-first')).getAttribute('value'),original.id);
+  assert.equal(await (await p.element('#compare-second')).getAttribute('value'),other.id);
+  await downloadComparison(p,expected);assert.equal(await p.driver.executeScript('return window.__qaCurrentReads'),0);
+ }finally{await p.driver.executeScript('Storage.prototype.getItem=window.__qaCurrentGet');}
+ assert.deepEqual(await savedItems(p),saved);await assertRefreshReadOnly(p,fields,'Rascunho atual QA');
+ await p.fill('#rc-l',40);await p.waitText('#compare-feedback','Cálculo atual alterado. Compare novamente.');
+ assert.deepEqual(await comparisonRows(p),[]);assert.equal(await (await p.element('#compare-export')).isEnabled(),false);
+ await p.click('#compare-sim');assert.deepEqual((await comparisonRows(p)).at(-1),['Quantidade','0,110 kg','0,220 kg']);
+ assert.equal(await (await p.element('#compare-swap')).isEnabled(),true);
+ const normal=await p.driver.executeScript('return document.getElementById("compare-result").innerHTML');
+ await p.fill('#rc-l',50);
+ assert.equal(await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),normal,'comparação entre salvas continua independente dos campos');
+ assert.deepEqual(await savedItems(p),saved);assert.deepEqual(await p.driver.executeScript('return window.__qaRefreshWrites'),[]);
+});
+
+scenario('comparacao com atual usa conversao existente e recusa modo unidade entrada ou selecao invalidos sem tabela obsoleta',async p=>{
+ await p.open('/calc.html');await p.click('label[for="calc-mode-comp"]');
+ await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':300});await p.select('#comp-unit','g');await saveNamed(p,'Gramas salvas QA');
+ const saved=await savedItems(p),original=saved.items[0];await p.select('#compare-first',original.id);await p.fill('#sim-name','Rascunho componentes QA');await watchRefreshWrites(p);
+ await inputs(p,{'comp-total':0.6});await p.select('#comp-unit','kg');
+ await p.click('#compare-current');await p.waitText('#compare-feedback','mesma unidade');assert.deepEqual(await comparisonRows(p),[]);
+ await p.select('#compare-mass-unit','g');await p.click('#compare-current');
+ assert.deepEqual(await comparisonRows(p),[['Unidade original','g','kg'],['Proporção A:B','2:1','2:1'],['Total','300,0 g','600,0 g'],['Componente A','200,0 g','400,0 g'],['Componente B','100,0 g','200,0 g']]);
+ await p.select('#compare-mass-unit','kg');assert.deepEqual(await comparisonRows(p),[]);await p.click('#compare-current');
+ assert.deepEqual(await comparisonRows(p),[['Unidade original','g','kg'],['Proporção A:B','2:1','2:1'],['Total','0,300 kg','0,600 kg'],['Componente A','0,200 kg','0,400 kg'],['Componente B','0,100 kg','0,200 kg']]);
+ await p.select('#comp-unit','ml');assert.deepEqual(await comparisonRows(p),[]);assert.equal(await (await p.element('#compare-export')).isEnabled(),false);
+ await p.click('#compare-current');await p.waitText('#compare-feedback','ml não é convertido em massa');assert.deepEqual(await comparisonRows(p),[]);
+ await p.select('#comp-unit','kg');await p.fill('#comp-total','');await p.click('#compare-current');
+ await p.waitText('#compare-feedback','cálculo atual válido');assert.deepEqual(await comparisonRows(p),[]);
+ await p.fill('#comp-total',0.6);await p.click('#compare-current');assert.equal((await comparisonRows(p)).length,5);
+ await p.click('label[for="calc-mode-uso"]');assert.deepEqual(await comparisonRows(p),[]);await inputs(p,{'rc-l':10,'rc-w':10,'rc-h':1});
+ await p.click('#compare-current');await p.waitText('#compare-feedback','mesmo modo');assert.deepEqual(await comparisonRows(p),[]);
+ await p.select('#compare-first','');await p.click('#compare-current');await p.waitText('#compare-feedback','primeira simulação salva');assert.deepEqual(await comparisonRows(p),[]);
+ await p.select('#compare-first',original.id);await p.click('label[for="calc-mode-comp"]');await p.click('#compare-current');assert.equal((await comparisonRows(p)).length,5);
+ await p.click('[data-sim-restore="'+original.id+'"]');assert.deepEqual(await comparisonRows(p),[]);
+ assert.equal(await (await p.element('#compare-export')).isEnabled(),false);
+ assert.deepEqual(await savedItems(p),saved);assert.deepEqual(await p.driver.executeScript('return window.__qaRefreshWrites'),[]);
+});
+
+scenario('comparar atual invalida por formato e bloqueia evento em Web Lock ou importacao sem tocar campos e dados',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Base salva QA',10);await clickSave(p);const before=await savedItems(p),original=before.items[0];
+ await p.select('#compare-first',original.id);await prepareProject(p,'Novo rascunho QA',30);await p.click('#compare-current');
+ await p.click('label[for="calc-shape-cc"]');assert.deepEqual(await comparisonRows(p),[]);assert.equal(await (await p.element('#compare-export')).isEnabled(),false);
+ await inputs(p,{'cc-d':10,'cc-h':1});await p.click('#compare-current');assert.equal((await comparisonRows(p)).length,4);
+ await p.click('label[for="calc-shape-rc"]');await p.click('#compare-current');
+ const fields=await currentCalculation(p),table=await p.driver.executeScript('return document.getElementById("compare-result").innerHTML');
+ await p.driver.executeScript('navigator.locks.request(arguments[0],()=>new Promise(resolve=>{window.__qaCurrentRelease=resolve}))',storageKey);
+ await p.driver.wait(()=>p.driver.executeScript('return typeof window.__qaCurrentRelease==="function"'),10000);
+ try{
+  await p.click('#save-sim');await p.waitText('#save-sim','Salvando...');
+  assert.equal(await (await p.element('#compare-current')).isEnabled(),false);
+  await p.driver.executeScript('document.getElementById("compare-current").dispatchEvent(new Event("click",{bubbles:true}));');
+  assert.equal(await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),table);
+  assert.deepEqual(await savedItems(p),before);assert.deepEqual(await currentCalculation(p),fields);
+  await p.driver.executeScript('window.__qaCurrentRelease()');await waitSaveIdle(p);
+ }finally{await p.driver.executeScript('if(window.__qaCurrentRelease)window.__qaCurrentRelease()');}
+ const saved=await savedItems(p);assert.equal(saved.items.length,2);assert.deepEqual(saved.items[1],original);assert.deepEqual(await currentCalculation(p),fields);
+ assert.deepEqual(await comparisonRows(p),[]);await p.click('#compare-current');assert.equal((await comparisonRows(p)).length,4);
+ const currentTable=await p.driver.executeScript('return document.getElementById("compare-result").innerHTML');
+ await chooseCopy(p,copyPayload([importItem('current-import-qa','Importada QA')]));
+ await p.driver.executeScript(`window.__qaCurrentFileText=File.prototype.text;File.prototype.text=function(){const file=this;return new Promise(resolve=>{window.__qaCurrentFileRelease=()=>resolve(window.__qaCurrentFileText.call(file));});};`);
+ await p.click('#sim-import');await p.waitText('#sim-feedback','Lendo cópia local...');
+ try{
+  assert.equal(await (await p.element('#compare-current')).isEnabled(),false);
+  await p.driver.executeScript('document.getElementById("compare-current").dispatchEvent(new Event("click",{bubbles:true}));');
+  assert.equal(await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),currentTable);
+  assert.deepEqual(await savedItems(p),saved);assert.deepEqual(await currentCalculation(p),fields);
+  await p.driver.executeScript('File.prototype.text=window.__qaCurrentFileText;window.__qaCurrentFileRelease()');
+  const dialog=await p.driver.wait(until.alertIsPresent(),10000);assert.match(await dialog.getText(),/Adicionar 1 simulação/);await dialog.dismiss();
+  await waitSaveIdle(p);await p.waitText('#sim-feedback','Importação cancelada.');
+ }finally{await p.driver.executeScript('File.prototype.text=window.__qaCurrentFileText;if(window.__qaCurrentFileRelease)window.__qaCurrentFileRelease()');}
+ assert.equal(await (await p.element('#compare-current')).isEnabled(),true);
+ assert.equal(await (await p.element('#compare-swap')).isEnabled(),false);
+ assert.equal(await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),currentTable);
+ assert.deepEqual(await savedItems(p),saved);assert.deepEqual(await currentCalculation(p),fields);
+});
