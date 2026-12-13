@@ -138,6 +138,23 @@
     if(!result)return null;
     return [s.a+':'+s.b,fmt(total,dec)+' '+unit,fmt(result.a,dec)+' '+unit,fmt(result.b,dec)+' '+unit];
   }
+  function comparisonDifferences(first,second,target){
+    function quantities(s){
+      if(s.mode==='uso')return [mass(s.shape,s.values,s.density)];
+      var total=s.total;
+      if(target&&target!==s.unit)total=s.unit==='kg'?total*1000:total/1000;
+      var result=components(s.a,s.b,total);
+      return [total,result.a,result.b];
+    }
+    var a=quantities(first),b=quantities(second),unit=first.mode==='uso'?'kg':target||first.unit;
+    var dec=unit==='kg'?3:1,labels=first.mode==='uso'?['Quantidade']:['Total','Componente A','Componente B'];
+    return labels.map(function(label,index){
+      var difference=b[index]-a[index];
+      // A mesma precisão da tabela; não mostra sinal em uma diferença arredondada para zero.
+      if(Math.abs(difference)<0.5*Math.pow(10,-dec))difference=0;
+      return label+': '+(difference>0?'+':'')+fmt(difference,dec)+' '+unit;
+    });
+  }
   function compareSaved(useCurrent){
     if(useCurrent===true&&saving)return;
     clearComparison();
@@ -168,6 +185,15 @@
     labels.forEach(function(label,index){var row=document.createElement('tr'),th=document.createElement('th');th.scope='row';th.textContent=label;row.appendChild(th);[a[index],b[index]].forEach(function(text){var cell=document.createElement('td');cell.textContent=text;row.appendChild(cell);});body.appendChild(row);});
     table.appendChild(body);$('compare-result').appendChild(table);
     comparisonText=caption.textContent+'\n\nPrimeira simulação: '+first.name+'\nSegunda simulação: '+second.name+'\n\n'+labels.map(function(label,index){return label+':\n  Primeira: '+a[index]+'\n  Segunda: '+b[index];}).join('\n\n')+'\n';
+    if($('compare-differences')&&$('compare-differences').checked){
+      var differences=comparisonDifferences(first.snapshot,second.snapshot,target);
+      var differenceResult=document.createElement('section'),differenceTitle=document.createElement('h4');
+      differenceResult.id='compare-differences-result';differenceResult.setAttribute('aria-label','Diferenças da comparação');
+      differenceTitle.textContent='Diferenças (segunda − primeira)';differenceResult.appendChild(differenceTitle);
+      differences.forEach(function(text){var line=document.createElement('p');line.dataset.difference='true';line.textContent=text;differenceResult.appendChild(line);});
+      $('compare-result').appendChild(differenceResult);
+      comparisonText+='\nDiferenças (segunda − primeira):\n'+differences.join('\n')+'\n';
+    }
     if($('compare-export'))$('compare-export').disabled=saving;
     if($('compare-swap'))$('compare-swap').disabled=saving||comparisonUsesCurrent;
     $('compare-feedback').textContent=target?'Comparação pronta. Componentes em '+target+'; 1 kg = 1.000 g. Os registros e os campos atuais não foram alterados.':'Comparação pronta. Os registros e os campos atuais não foram alterados.';
@@ -252,7 +278,7 @@
     saving=active;
     if($('compare-export'))$('compare-export').disabled=active||!comparisonText;
     if($('save-sim')){$('save-sim').disabled=active;$('save-sim').textContent=active?'Salvando...':'Salvar simulação atual';}
-    document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],[data-sim-duplicate],[data-sim-export],#sim-refresh,#sim-export,#sim-reset,#sim-import,#sim-import-file,#sim-search,#sim-mode,#sim-order,#sim-clear-filters,#compare-swap,#compare-current').forEach(function(button){button.disabled=active||(button.id==='compare-swap'&&comparisonUsesCurrent);});
+    document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],[data-sim-duplicate],[data-sim-export],#sim-refresh,#sim-export,#sim-reset,#sim-import,#sim-import-file,#sim-search,#sim-mode,#sim-order,#sim-clear-filters,#compare-swap,#compare-current,#compare-differences').forEach(function(button){button.disabled=active||(button.id==='compare-swap'&&comparisonUsesCurrent);});
   }
   function storageChanged(){
     loadSaved();
@@ -419,6 +445,7 @@
     if($('sim-export'))$('sim-export').addEventListener('click',exportSaved);
     if($('sim-reset'))$('sim-reset').addEventListener('click',resetSaved);
     if($('sim-import'))$('sim-import').addEventListener('click',importSaved);
+    if($('compare-differences'))$('compare-differences').addEventListener('change',function(){if(!saving)clearComparison('Opção de diferenças alterada. Compare novamente.');});
     if($('compare-export'))$('compare-export').addEventListener('click',exportComparison);
     if($('compare-swap'))$('compare-swap').addEventListener('click',swapComparison);
     if($('compare-current'))$('compare-current').addEventListener('click',function(){compareSaved(true);});

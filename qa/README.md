@@ -89,3 +89,7 @@ Limites: cópia do registro na lista carregada, que pode estar desatualizada at�
 
 ## Comparação com cálculo atual
 Três Selenium novos, 110 previstos, preservam os 107 anteriores: primeira salva versus snapshot atual sem ler/gravar Storage; tabela/TXT identificado, modos/validação/conversão g/kg, invalidação por edição/modo/formato/restauração, filtros/seletores/rascunho intactos, Web Lock e leitura controlada de importação. Comparação entre salvas mantém comportamento anterior. Fórmulas/suporte/fixtures/dependências/protocolo intactos. Sintaxe/sondagem real isolada aprovadas; conferir Actions/logs no PR #2. UI/Storage/download/Web Lock reais no Chrome isolado; não valida Tray, precisão física ou outros navegadores. Critérios/limites em CONTINUITY.md.
+
+
+## Diferenças opcionais entre simulações
+Três Selenium novos (113 previstos, 110 anteriores intactos) cobrem sinais/zero/TXT UTF-8 real e consulta sem Storage, tabela/filtros/campos preservados, g/kg/ml com referências independentes e recusa de conversão volume/massa, cálculo atual/edição e bloqueio em Web Lock. Sintaxe app/specs e comparador real isolado com DOM mínimo aprovados, preservando saída padrão anterior; conferir Actions/PR #2. Fórmulas/schema/protocolo/suporte/adaptadores/dependências intactos. Critérios e limites em CONTINUITY.md; sem backend Java, Tray/checkout, dado real, serviço externo ou precisão arbitrária.

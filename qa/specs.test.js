@@ -1423,3 +1423,76 @@ scenario('comparar atual invalida por formato e bloqueia evento em Web Lock ou i
  assert.equal(await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),currentTable);
  assert.deepEqual(await savedItems(p),saved);assert.deepEqual(await currentCalculation(p),fields);
 });
+
+
+const differenceRows13=p=>p.driver.executeScript('return [...document.querySelectorAll("#compare-differences-result [data-difference]")].map(e=>e.textContent)');
+scenario('diferencas opcionais de uso mostram sinal inversao e zero com TXT real sem ler ou gravar Storage',async p=>{
+ await p.open('/calc.html');const name='<b id="qa-difference-name">Molde A QA</b>';
+ await prepareProject(p,name,10);await clickSave(p);await prepareProject(p,'Molde B QA',20);await clickSave(p);
+ await prepareProject(p,'Mesma quantidade QA',10);await clickSave(p);
+ const saved=await savedItems(p),a=saved.items.find(i=>i.name===name),b=saved.items.find(i=>i.name==='Molde B QA'),equal=saved.items[0];
+ await prepareProject(p,'Rascunho independente QA',30);const fields=await currentCalculation(p);await watchRefreshWrites(p);
+ assert.equal(await (await p.element('#compare-differences')).isSelected(),false);
+ await chooseComparison(p,a.id,b.id);assert.deepEqual(await differenceRows13(p),[]);
+ await p.driver.executeScript(`window.__qaDifferenceRead=Storage.prototype.getItem;window.__qaDifferenceReads=0;
+  Storage.prototype.getItem=function(key){if(this===localStorage){window.__qaDifferenceReads++;throw new DOMException("QA leitura","SecurityError");}return window.__qaDifferenceRead.call(this,key);};`);
+ try{
+  await (await p.element('#compare-differences')).sendKeys(' ');await p.waitText('#compare-feedback','Opção de diferenças alterada.');
+  assert.deepEqual(await comparisonRows(p),[]);assert.equal(await (await p.element('#compare-export')).isEnabled(),false);
+  await p.click('#compare-sim');assert.deepEqual(await differenceRows13(p),['Quantidade: +0,110 kg']);
+  assert.deepEqual((await comparisonRows(p)).at(-1),['Quantidade','0,110 kg','0,220 kg']);
+  await downloadComparison(p,usoComparisonText(name,'Molde B QA')+'\nDiferenças (segunda − primeira):\nQuantidade: +0,110 kg\n');
+  const table=await p.driver.executeScript('return document.getElementById("compare-result").innerHTML');
+  await p.fill('#sim-search','Molde A');await p.select('#sim-order','name');assert.equal(await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),table);
+  await p.click('#compare-swap');assert.deepEqual(await differenceRows13(p),['Quantidade: -0,110 kg']);
+  await p.select('#compare-first',a.id);await p.select('#compare-second',equal.id);await p.click('#compare-sim');
+  assert.deepEqual(await differenceRows13(p),['Quantidade: 0,000 kg']);
+  await p.click('#compare-differences');assert.deepEqual(await differenceRows13(p),[]);assert.equal(await (await p.element('#compare-export')).isEnabled(),false);
+  assert.equal(await p.driver.executeScript('return window.__qaDifferenceReads'),0);
+ }finally{await p.driver.executeScript('Storage.prototype.getItem=window.__qaDifferenceRead');}
+ assert.deepEqual(await savedItems(p),saved);await assertRefreshReadOnly(p,fields,'Rascunho independente QA');
+ assert.equal(await p.driver.executeScript('return document.getElementById("qa-difference-name")'),null);
+});
+scenario('diferencas de componentes usam unidade validada g kg ou ml sem converter volume em massa',async p=>{
+ await p.open('/calc.html');await p.click('label[for="calc-mode-comp"]');
+ await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':300});await p.select('#comp-unit','g');await saveNamed(p,'Gramas base QA');
+ await inputs(p,{'comp-ra':1,'comp-rb':1,'comp-total':0.6});await p.select('#comp-unit','kg');await saveNamed(p,'Quilos segunda QA');
+ await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':100});await p.select('#comp-unit','ml');await saveNamed(p,'Volume QA');
+ const saved=await savedItems(p),g=saved.items.find(i=>i.name==='Gramas base QA'),kg=saved.items.find(i=>i.name==='Quilos segunda QA'),ml=saved.items.find(i=>i.name==='Volume QA');
+ await p.fill('#sim-name','Rascunho componentes QA');await watchRefreshWrites(p);await p.click('#compare-differences');
+ await chooseComparison(p,g.id,kg.id);await p.waitText('#compare-feedback','mesma unidade');assert.deepEqual(await differenceRows13(p),[]);
+ await p.select('#compare-mass-unit','g');await p.click('#compare-sim');
+ assert.deepEqual(await differenceRows13(p),['Total: +300,0 g','Componente A: +100,0 g','Componente B: +200,0 g']);
+ await p.select('#compare-mass-unit','kg');assert.deepEqual(await differenceRows13(p),[]);await p.click('#compare-sim');
+ assert.deepEqual(await differenceRows13(p),['Total: +0,300 kg','Componente A: +0,100 kg','Componente B: +0,200 kg']);
+ await p.click('#compare-swap');assert.deepEqual(await differenceRows13(p),['Total: -0,300 kg','Componente A: -0,100 kg','Componente B: -0,200 kg']);
+ await p.select('#compare-second',ml.id);await p.click('#compare-sim');await p.waitText('#compare-feedback','ml não é convertido em massa');
+ assert.deepEqual(await differenceRows13(p),[]);assert.equal(await (await p.element('#compare-export')).isEnabled(),false);
+ await p.select('#compare-mass-unit','');await p.select('#compare-first',ml.id);
+ await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':200});await p.select('#comp-unit','ml');
+ const fields=await currentCalculation(p);await p.click('#compare-current');
+ assert.deepEqual(await differenceRows13(p),['Total: +100,0 ml','Componente A: +66,7 ml','Componente B: +33,3 ml']);
+ await assertRefreshReadOnly(p,fields,'Rascunho componentes QA');assert.deepEqual(await savedItems(p),saved);
+});
+scenario('diferencas com calculo atual invalidam na edicao e opcao fica bloqueada durante gravacao',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Base diferenças QA',10);await clickSave(p);
+ const before=await savedItems(p),original=before.items[0];await p.select('#compare-first',original.id);await prepareProject(p,'Rascunho diferenças QA',9.99);
+ await p.click('#compare-differences');await p.click('#compare-current');assert.deepEqual(await differenceRows13(p),['Quantidade: 0,000 kg'],'diferença negativa menor que a precisão não ganha sinal de zero');
+ await p.fill('#rc-l',30);assert.deepEqual(await differenceRows13(p),[]);assert.equal(await (await p.element('#compare-export')).isEnabled(),false);
+ await p.click('#compare-current');assert.deepEqual(await differenceRows13(p),['Quantidade: +0,220 kg']);
+ const table=await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),fields=await currentCalculation(p);
+ await p.driver.executeScript('navigator.locks.request(arguments[0],()=>new Promise(resolve=>{window.__qaDifferenceRelease=resolve}))',storageKey);
+ await p.driver.wait(()=>p.driver.executeScript('return typeof window.__qaDifferenceRelease==="function"'),10000);
+ try{
+  await p.click('#save-sim');await p.waitText('#save-sim','Salvando...');
+  assert.equal(await (await p.element('#compare-differences')).isEnabled(),false);
+  await p.driver.executeScript('document.getElementById("compare-differences").dispatchEvent(new Event("change",{bubbles:true}));');
+  assert.equal(await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),table);
+  assert.deepEqual(await savedItems(p),before);assert.deepEqual(await currentCalculation(p),fields);
+  await p.driver.executeScript('window.__qaDifferenceRelease()');await waitSaveIdle(p);
+ }finally{await p.driver.executeScript('if(window.__qaDifferenceRelease)window.__qaDifferenceRelease()');}
+ const saved=await savedItems(p);assert.equal(saved.items.length,2);assert.deepEqual(saved.items[1],original);
+ assert.deepEqual(await differenceRows13(p),[]);assert.equal(await (await p.element('#compare-differences')).isEnabled(),true);
+ assert.equal(await (await p.element('#compare-differences')).isSelected(),true);
+ await p.click('#compare-current');assert.deepEqual(await differenceRows13(p),['Quantidade: +0,220 kg']);assert.deepEqual(await currentCalculation(p),fields);
+});
