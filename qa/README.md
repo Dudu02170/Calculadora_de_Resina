@@ -93,3 +93,9 @@ Três Selenium novos, 110 previstos, preservam os 107 anteriores: primeira salva
 
 ## Diferenças opcionais entre simulações
 Três Selenium novos (113 previstos, 110 anteriores intactos) cobrem sinais/zero/TXT UTF-8 real e consulta sem Storage, tabela/filtros/campos preservados, g/kg/ml com referências independentes e recusa de conversão volume/massa, cálculo atual/edição e bloqueio em Web Lock. Sintaxe app/specs e comparador real isolado com DOM mínimo aprovados, preservando saída padrão anterior; conferir Actions/PR #2. Fórmulas/schema/protocolo/suporte/adaptadores/dependências intactos. Critérios e limites em CONTINUITY.md; sem backend Java, Tray/checkout, dado real, serviço externo ou precisão arbitrária.
+
+
+## Variação percentual opcional — 14/12/2026
+Três Selenium novos (116 previstos, 113 anteriores preservados) verificam padrão desligado/TXT anterior, opção por teclado/invalidação/TXT real, +100% e inversão −50%, igualdade/zero arredondado, consulta com getItem negado e zero escritas, filtros/campos preservados; componentes com proporções distintas em g/kg, ml/ml e recusa ml/massa; cálculo atual/edição e bloqueio durante Web Lock real. Conferir resultado integral e logs no Actions/PR #2. Sintaxe aprovada; sondagem do helper real valida quatro referências, inclusive resultado não representável, com substitutos matemáticos de mass/components: não é teste de navegador nem integração.
+
+Sem mudanças de fórmulas, schema, dependências ou suporte. UI/Storage/download/Web Lock no Chrome isolado; sem backend Java existente, Tray, precisão física/arbitrária, produção ou outros navegadores. Branch de trabalho fora da main.

@@ -155,6 +155,22 @@
       return label+': '+(difference>0?'+':'')+fmt(difference,dec)+' '+unit;
     });
   }
+  function comparisonPercentages(first,second,target){
+    function quantities(s){
+      if(s.mode==='uso')return [mass(s.shape,s.values,s.density)];
+      var total=s.total;
+      if(target&&target!==s.unit)total=s.unit==='kg'?total*1000:total/1000;
+      var result=components(s.a,s.b,total);
+      return [total,result.a,result.b];
+    }
+    var a=quantities(first),b=quantities(second),labels=first.mode==='uso'?['Quantidade']:['Total','Componente A','Componente B'];
+    return labels.map(function(label,index){
+      var change=a[index]>0?(b[index]-a[index])/a[index]*100:NaN;
+      if(!Number.isFinite(change))return label+': não representável';
+      if(Math.abs(change)<0.005)change=0;
+      return label+': '+(change>0?'+':'')+fmt(change,2)+' %';
+    });
+  }
   function compareSaved(useCurrent){
     if(useCurrent===true&&saving)return;
     clearComparison();
@@ -193,6 +209,15 @@
       differences.forEach(function(text){var line=document.createElement('p');line.dataset.difference='true';line.textContent=text;differenceResult.appendChild(line);});
       $('compare-result').appendChild(differenceResult);
       comparisonText+='\nDiferenças (segunda − primeira):\n'+differences.join('\n')+'\n';
+    }
+    if($('compare-percentages')&&$('compare-percentages').checked){
+      var percentages=comparisonPercentages(first.snapshot,second.snapshot,target);
+      var percentageResult=document.createElement('section'),percentageTitle=document.createElement('h4');
+      percentageResult.id='compare-percentages-result';percentageResult.setAttribute('aria-label','Variação percentual da comparação');
+      percentageTitle.textContent='Variação relativa à primeira (%)';percentageResult.appendChild(percentageTitle);
+      percentages.forEach(function(text){var line=document.createElement('p');line.dataset.percentage='true';line.textContent=text;percentageResult.appendChild(line);});
+      $('compare-result').appendChild(percentageResult);
+      comparisonText+='\nVariação relativa à primeira (%):\n'+percentages.join('\n')+'\n';
     }
     if($('compare-export'))$('compare-export').disabled=saving;
     if($('compare-swap'))$('compare-swap').disabled=saving||comparisonUsesCurrent;
@@ -278,7 +303,7 @@
     saving=active;
     if($('compare-export'))$('compare-export').disabled=active||!comparisonText;
     if($('save-sim')){$('save-sim').disabled=active;$('save-sim').textContent=active?'Salvando...':'Salvar simulação atual';}
-    document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],[data-sim-duplicate],[data-sim-export],#sim-refresh,#sim-export,#sim-reset,#sim-import,#sim-import-file,#sim-search,#sim-mode,#sim-order,#sim-clear-filters,#compare-swap,#compare-current,#compare-differences').forEach(function(button){button.disabled=active||(button.id==='compare-swap'&&comparisonUsesCurrent);});
+    document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],[data-sim-duplicate],[data-sim-export],#sim-refresh,#sim-export,#sim-reset,#sim-import,#sim-import-file,#sim-search,#sim-mode,#sim-order,#sim-clear-filters,#compare-swap,#compare-current,#compare-differences,#compare-percentages').forEach(function(button){button.disabled=active||(button.id==='compare-swap'&&comparisonUsesCurrent);});
   }
   function storageChanged(){
     loadSaved();
@@ -446,6 +471,7 @@
     if($('sim-reset'))$('sim-reset').addEventListener('click',resetSaved);
     if($('sim-import'))$('sim-import').addEventListener('click',importSaved);
     if($('compare-differences'))$('compare-differences').addEventListener('change',function(){if(!saving)clearComparison('Opção de diferenças alterada. Compare novamente.');});
+    if($('compare-percentages'))$('compare-percentages').addEventListener('change',function(){if(!saving)clearComparison('Opção de variação percentual alterada. Compare novamente.');});
     if($('compare-export'))$('compare-export').addEventListener('click',exportComparison);
     if($('compare-swap'))$('compare-swap').addEventListener('click',swapComparison);
     if($('compare-current'))$('compare-current').addEventListener('click',function(){compareSaved(true);});

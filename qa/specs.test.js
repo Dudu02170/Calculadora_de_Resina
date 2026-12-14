@@ -1496,3 +1496,76 @@ scenario('diferencas com calculo atual invalidam na edicao e opcao fica bloquead
  assert.equal(await (await p.element('#compare-differences')).isSelected(),true);
  await p.click('#compare-current');assert.deepEqual(await differenceRows13(p),['Quantidade: +0,220 kg']);assert.deepEqual(await currentCalculation(p),fields);
 });
+
+const percentageRows14=p=>p.driver.executeScript('return [...document.querySelectorAll("#compare-percentages-result [data-percentage]")].map(e=>e.textContent)');
+scenario('percentuais opcionais de uso recalculam base na inversao e exportam TXT sem acessar Storage',async p=>{
+ await p.open('/calc.html');const name='<b id="qa-percentage-name">Base QA</b>';
+ await prepareProject(p,name,10);await clickSave(p);await prepareProject(p,'Dobro QA',20);await clickSave(p);
+ await prepareProject(p,'Igual QA',10);await clickSave(p);
+ const saved=await savedItems(p),a=saved.items.find(i=>i.name===name),b=saved.items.find(i=>i.name==='Dobro QA'),equal=saved.items[0];
+ await prepareProject(p,'Rascunho percentual QA',30);const fields=await currentCalculation(p);await watchRefreshWrites(p);
+ assert.equal(await (await p.element('#compare-percentages')).isSelected(),false);
+ await chooseComparison(p,a.id,b.id);assert.deepEqual(await percentageRows14(p),[]);
+ await downloadComparison(p,usoComparisonText(name,'Dobro QA'));
+ await p.driver.executeScript(`window.__qaPercentRead=Storage.prototype.getItem;window.__qaPercentReads=0;
+ Storage.prototype.getItem=function(key){if(this===localStorage){window.__qaPercentReads++;throw new DOMException("QA leitura","SecurityError");}return window.__qaPercentRead.call(this,key);};`);
+ try{
+  await (await p.element('#compare-percentages')).sendKeys(' ');await p.waitText('#compare-feedback','Opção de variação percentual alterada.');
+  assert.deepEqual(await comparisonRows(p),[]);assert.equal(await (await p.element('#compare-export')).isEnabled(),false);
+  await p.click('#compare-sim');assert.deepEqual(await percentageRows14(p),['Quantidade: +100,00 %']);
+  assert.deepEqual(await differenceRows13(p),[]);
+  await downloadComparison(p,usoComparisonText(name,'Dobro QA')+'\nVariação relativa à primeira (%):\nQuantidade: +100,00 %\n');
+  const table=await p.driver.executeScript('return document.getElementById("compare-result").innerHTML');
+  await p.fill('#sim-search','Base');await p.select('#sim-order','name');assert.equal(await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),table);
+  await p.click('#compare-swap');assert.deepEqual(await percentageRows14(p),['Quantidade: -50,00 %']);
+  await p.select('#compare-first',a.id);await p.select('#compare-second',equal.id);await p.click('#compare-sim');
+  assert.deepEqual(await percentageRows14(p),['Quantidade: 0,00 %']);
+  await p.click('#compare-percentages');assert.deepEqual(await percentageRows14(p),[]);assert.equal(await (await p.element('#compare-export')).isEnabled(),false);
+  assert.equal(await p.driver.executeScript('return window.__qaPercentReads'),0);
+ }finally{await p.driver.executeScript('Storage.prototype.getItem=window.__qaPercentRead');}
+ assert.deepEqual(await savedItems(p),saved);await assertRefreshReadOnly(p,fields,'Rascunho percentual QA');
+ assert.equal(await p.driver.executeScript('return document.getElementById("qa-percentage-name")'),null);
+});
+scenario('percentuais de componentes respeitam proporcao unidade validada e recusam converter volume em massa',async p=>{
+ await p.open('/calc.html');await p.click('label[for="calc-mode-comp"]');
+ await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':300});await p.select('#comp-unit','g');await saveNamed(p,'Base g QA');
+ await inputs(p,{'comp-ra':1,'comp-rb':1,'comp-total':0.6});await p.select('#comp-unit','kg');await saveNamed(p,'Segunda kg QA');
+ await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':100});await p.select('#comp-unit','ml');await saveNamed(p,'Volume percentual QA');
+ const saved=await savedItems(p),g=saved.items.find(i=>i.name==='Base g QA'),kg=saved.items.find(i=>i.name==='Segunda kg QA'),ml=saved.items[0];
+ await p.fill('#sim-name','Rascunho percentual componentes QA');await watchRefreshWrites(p);await p.click('#compare-percentages');
+ await chooseComparison(p,g.id,kg.id);await p.waitText('#compare-feedback','mesma unidade');assert.deepEqual(await percentageRows14(p),[]);
+ for(const unit of ['g','kg']){
+  await p.select('#compare-mass-unit',unit);await p.click('#compare-sim');
+  assert.deepEqual(await percentageRows14(p),['Total: +100,00 %','Componente A: +50,00 %','Componente B: +200,00 %']);
+ }
+ await p.click('#compare-swap');assert.deepEqual(await percentageRows14(p),['Total: -50,00 %','Componente A: -33,33 %','Componente B: -66,67 %']);
+ await p.select('#compare-second',ml.id);await p.click('#compare-sim');await p.waitText('#compare-feedback','ml não é convertido em massa');
+ assert.deepEqual(await percentageRows14(p),[]);assert.equal(await (await p.element('#compare-export')).isEnabled(),false);
+ await p.select('#compare-mass-unit','');await p.select('#compare-first',ml.id);
+ await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':200});await p.select('#comp-unit','ml');
+ const fields=await currentCalculation(p);await p.click('#compare-current');
+ assert.deepEqual(await percentageRows14(p),['Total: +100,00 %','Componente A: +100,00 %','Componente B: +100,00 %']);
+ await assertRefreshReadOnly(p,fields,'Rascunho percentual componentes QA');assert.deepEqual(await savedItems(p),saved);
+});
+scenario('percentuais com calculo atual invalidam na edicao e ficam bloqueados durante gravacao',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Base percentual QA',10);await clickSave(p);
+ const before=await savedItems(p),original=before.items[0];await p.select('#compare-first',original.id);await prepareProject(p,'Rascunho percentual atual QA',9.9999);
+ await p.click('#compare-percentages');await p.click('#compare-current');assert.deepEqual(await percentageRows14(p),['Quantidade: 0,00 %']);
+ await p.fill('#rc-l',30);assert.deepEqual(await percentageRows14(p),[]);assert.equal(await (await p.element('#compare-export')).isEnabled(),false);
+ await p.click('#compare-current');assert.deepEqual(await percentageRows14(p),['Quantidade: +200,00 %']);
+ const table=await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),fields=await currentCalculation(p);
+ await p.driver.executeScript('navigator.locks.request(arguments[0],()=>new Promise(resolve=>{window.__qaPercentRelease=resolve}))',storageKey);
+ await p.driver.wait(()=>p.driver.executeScript('return typeof window.__qaPercentRelease==="function"'),10000);
+ try{
+  await p.click('#save-sim');await p.waitText('#save-sim','Salvando...');
+  assert.equal(await (await p.element('#compare-percentages')).isEnabled(),false);
+  await p.driver.executeScript('document.getElementById("compare-percentages").dispatchEvent(new Event("change",{bubbles:true}));');
+  assert.equal(await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),table);
+  assert.deepEqual(await savedItems(p),before);assert.deepEqual(await currentCalculation(p),fields);
+  await p.driver.executeScript('window.__qaPercentRelease()');await waitSaveIdle(p);
+ }finally{await p.driver.executeScript('if(window.__qaPercentRelease)window.__qaPercentRelease()');}
+ const saved=await savedItems(p);assert.equal(saved.items.length,2);assert.deepEqual(saved.items[1],original);
+ assert.deepEqual(await percentageRows14(p),[]);assert.equal(await (await p.element('#compare-percentages')).isEnabled(),true);
+ assert.equal(await (await p.element('#compare-percentages')).isSelected(),true);
+ await p.click('#compare-current');assert.deepEqual(await percentageRows14(p),['Quantidade: +200,00 %']);assert.deepEqual(await currentCalculation(p),fields);
+});
