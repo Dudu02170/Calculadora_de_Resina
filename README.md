@@ -102,3 +102,7 @@ Marque **Mostrar diferenças (segunda − primeira)** para incluir na tela e no 
 
 
 **Variação percentual (14/12/2026):** a opção “Mostrar variação percentual em relação à primeira” acrescenta quantidade (uso) ou total/A/B (componentes) na tela e no TXT: ((segunda − primeira) ÷ primeira) × 100, com duas casas decimais. Começa desligada, preservando a saída anterior. Inverter recalcula a base: dobrar dá +100%; voltar à metade dá −50%. Mudar a opção exige comparar novamente. Usa quantidades recalculadas na unidade validada; não converte ml em massa. Zero arredondado não significa entradas iguais e percentuais não representáveis são identificados. Não altera registros ou campos.
+
+
+### Limpar comparação
+Use Limpar comparação para retirar as duas seleções, a tabela e o TXT preparado. O foco volta à primeira simulação; unidade comum, opções de diferenças/percentuais, filtros, registros salvos e cálculo atual são preservados. A ação fica indisponível durante gravação ou leitura de importação.

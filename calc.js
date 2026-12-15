@@ -223,6 +223,12 @@
     if($('compare-swap'))$('compare-swap').disabled=saving||comparisonUsesCurrent;
     $('compare-feedback').textContent=target?'Comparação pronta. Componentes em '+target+'; 1 kg = 1.000 g. Os registros e os campos atuais não foram alterados.':'Comparação pronta. Os registros e os campos atuais não foram alterados.';
   }
+  function resetComparison(){
+    if(saving)return;
+    $('compare-first').value='';$('compare-second').value='';
+    clearComparison('Comparação limpa. Escolha as simulações para comparar novamente.');
+    $('compare-first').focus();
+  }
   function swapComparison(){
     if(saving||comparisonUsesCurrent)return;
     var first=$('compare-first'),second=$('compare-second');
@@ -303,7 +309,7 @@
     saving=active;
     if($('compare-export'))$('compare-export').disabled=active||!comparisonText;
     if($('save-sim')){$('save-sim').disabled=active;$('save-sim').textContent=active?'Salvando...':'Salvar simulação atual';}
-    document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],[data-sim-duplicate],[data-sim-export],#sim-refresh,#sim-export,#sim-reset,#sim-import,#sim-import-file,#sim-search,#sim-mode,#sim-order,#sim-clear-filters,#compare-swap,#compare-current,#compare-differences,#compare-percentages').forEach(function(button){button.disabled=active||(button.id==='compare-swap'&&comparisonUsesCurrent);});
+    document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],[data-sim-duplicate],[data-sim-export],#sim-refresh,#sim-export,#sim-reset,#sim-import,#sim-import-file,#sim-search,#sim-mode,#sim-order,#sim-clear-filters,#compare-swap,#compare-current,#compare-clear,#compare-differences,#compare-percentages').forEach(function(button){button.disabled=active||(button.id==='compare-swap'&&comparisonUsesCurrent);});
   }
   function storageChanged(){
     loadSaved();
@@ -474,6 +480,7 @@
     if($('compare-percentages'))$('compare-percentages').addEventListener('change',function(){if(!saving)clearComparison('Opção de variação percentual alterada. Compare novamente.');});
     if($('compare-export'))$('compare-export').addEventListener('click',exportComparison);
     if($('compare-swap'))$('compare-swap').addEventListener('click',swapComparison);
+    if($('compare-clear'))$('compare-clear').addEventListener('click',resetComparison);
     if($('compare-current'))$('compare-current').addEventListener('click',function(){compareSaved(true);});
     ['calc-mode-uso','calc-mode-comp'].forEach(function(id){if($(id))$(id).addEventListener('change',invalidateCurrentComparison);});
     if($('compare-mass-unit'))$('compare-mass-unit').addEventListener('change',function(){clearComparison('Unidade de comparação alterada. Compare novamente.');});

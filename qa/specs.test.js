@@ -1569,3 +1569,95 @@ scenario('percentuais com calculo atual invalidam na edicao e ficam bloqueados d
  assert.equal(await (await p.element('#compare-percentages')).isSelected(),true);
  await p.click('#compare-current');assert.deepEqual(await percentageRows14(p),['Quantidade: +200,00 %']);assert.deepEqual(await currentCalculation(p),fields);
 });
+
+
+const comparisonSelection15=p=>p.driver.executeScript('return ["compare-first","compare-second"].map(id=>document.getElementById(id).value)');
+async function assertComparisonCleared15(p){
+ assert.deepEqual(await comparisonSelection15(p),['','']);
+ assert.deepEqual(await comparisonRows(p),[]);
+ assert.equal(await (await p.element('#compare-export')).isEnabled(),false);
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'compare-first');
+ await p.waitText('#compare-feedback','Comparação limpa.');
+}
+scenario('limpar comparacao por teclado remove selecoes tabela e TXT sem acessar Storage ou alterar rascunho',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Base limpeza QA',10);await clickSave(p);
+ await prepareProject(p,'Segunda limpeza QA',20);await clickSave(p);
+ const saved=await savedItems(p),[b,a]=saved.items;
+ await prepareProject(p,'Rascunho limpeza QA',30);await p.fill('#sim-search','Base');await p.select('#sim-order','name');
+ await chooseComparison(p,a.id,b.id);await downloadComparison(p,usoComparisonText(a.name,b.name));
+ const fields=await currentCalculation(p),list=await p.driver.executeScript('return document.getElementById("sim-list").innerHTML');
+ await watchRefreshWrites(p);
+ await p.driver.executeScript('window.__qaClearRead=Storage.prototype.getItem;window.__qaClearReads=0;Storage.prototype.getItem=function(...args){if(this===localStorage){window.__qaClearReads++;throw new DOMException("QA leitura","SecurityError")}return window.__qaClearRead.apply(this,args)};window.__qaClearURL=URL.createObjectURL;window.__qaClearDownloads=0;URL.createObjectURL=function(...args){window.__qaClearDownloads++;return window.__qaClearURL.apply(this,args)}');
+ try{
+  await (await p.element('#compare-clear')).sendKeys(Key.ENTER);await assertComparisonCleared15(p);
+  assert.equal(await (await p.element('#compare-clear')).getAttribute('aria-controls'),'compare-first compare-second compare-result');
+  await p.driver.executeScript('document.getElementById("compare-export").dispatchEvent(new Event("click",{bubbles:true}))');
+  assert.equal(await p.driver.executeScript('return window.__qaClearDownloads'),0,'TXT antigo não pode ser exportado');
+  assert.equal(await p.driver.executeScript('return window.__qaClearReads'),0);
+  assert.equal(await p.driver.executeScript('return document.getElementById("sim-list").innerHTML'),list);
+  await p.click('#compare-clear');await assertComparisonCleared15(p);
+  await assertRefreshReadOnly(p,fields,'Rascunho limpeza QA');
+ }finally{await p.driver.executeScript('Storage.prototype.getItem=window.__qaClearRead;URL.createObjectURL=window.__qaClearURL');}
+ assert.deepEqual(await savedItems(p),saved);
+ assert.equal(await (await p.element('#sim-search')).getAttribute('value'),'Base');
+ assert.equal(await (await p.element('#sim-order')).getAttribute('value'),'name');
+ await chooseComparison(p,a.id,b.id);await downloadComparison(p,usoComparisonText(a.name,b.name));await assertRefreshReadOnly(p,fields,'Rascunho limpeza QA');
+});
+scenario('limpar comparacao atual preserva unidade opcoes campos e permite comparar salvas novamente',async p=>{
+ await p.open('/calc.html');await p.click('label[for="calc-mode-comp"]');
+ await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':300});await p.select('#comp-unit','g');await saveNamed(p,'Base limpeza g QA');
+ await inputs(p,{'comp-ra':1,'comp-rb':1,'comp-total':0.6});await p.select('#comp-unit','kg');await saveNamed(p,'Segunda limpeza kg QA');
+ const saved=await savedItems(p),[kg,g]=saved.items;
+ await p.fill('#sim-name','Rascunho limpeza componentes QA');await p.select('#compare-mass-unit','g');
+ await p.click('#compare-differences');await p.click('#compare-percentages');await p.select('#compare-first',g.id);await p.select('#compare-second',kg.id);
+ await p.click('#compare-current');assert.equal(await (await p.element('#compare-swap')).isEnabled(),false);
+ const fields=await currentCalculation(p);await watchRefreshWrites(p);
+ await p.click('#compare-clear');await assertComparisonCleared15(p);
+ assert.deepEqual(await differenceRows13(p),[]);assert.deepEqual(await percentageRows14(p),[]);
+ assert.equal(await (await p.element('#compare-mass-unit')).getAttribute('value'),'g');
+ assert.equal(await (await p.element('#compare-differences')).isSelected(),true);
+ assert.equal(await (await p.element('#compare-percentages')).isSelected(),true);
+ assert.equal(await (await p.element('#compare-swap')).isEnabled(),true);
+ await p.click('#compare-sim');await p.waitText('#compare-feedback','Escolha duas simulações salvas.');
+ assert.deepEqual(await comparisonRows(p),[]);assert.equal(await (await p.element('#compare-export')).isEnabled(),false);
+ await p.click('#compare-clear');await assertComparisonCleared15(p);
+ await chooseComparison(p,g.id,kg.id);
+ assert.deepEqual(await differenceRows13(p),['Total: +300,0 g','Componente A: +100,0 g','Componente B: +200,0 g']);
+ assert.deepEqual(await percentageRows14(p),['Total: +100,00 %','Componente A: +50,00 %','Componente B: +200,00 %']);
+ assert.equal(await (await p.element('#compare-swap')).isEnabled(),true);
+ await assertRefreshReadOnly(p,fields,'Rascunho limpeza componentes QA');assert.deepEqual(await savedItems(p),saved);
+});
+scenario('limpar comparacao fica bloqueado durante Web Lock e leitura de importacao e retoma ao terminar',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Base limpeza pendente QA',10);await clickSave(p);
+ const before=await savedItems(p),original=before.items[0];await p.select('#compare-first',original.id);
+ await prepareProject(p,'Rascunho limpeza pendente QA',20);await p.click('#compare-current');
+ const fields=await currentCalculation(p),selection=await comparisonSelection15(p),table=await p.driver.executeScript('return document.getElementById("compare-result").innerHTML');
+ await p.driver.executeScript('navigator.locks.request(arguments[0],()=>new Promise(resolve=>{window.__qaClearRelease=resolve}))',storageKey);
+ await p.driver.wait(()=>p.driver.executeScript('return typeof window.__qaClearRelease==="function"'),10000);
+ try{
+  await p.click('#save-sim');await p.waitText('#save-sim','Salvando...');
+  assert.equal(await (await p.element('#compare-clear')).isEnabled(),false);
+  await p.driver.executeScript('document.getElementById("compare-clear").dispatchEvent(new Event("click",{bubbles:true}))');
+  assert.deepEqual(await comparisonSelection15(p),selection);assert.equal(await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),table);
+  assert.deepEqual(await savedItems(p),before);assert.deepEqual(await currentCalculation(p),fields);
+  await p.driver.executeScript('window.__qaClearRelease()');await waitSaveIdle(p);
+ }finally{await p.driver.executeScript('if(window.__qaClearRelease)window.__qaClearRelease()');}
+ const saved=await savedItems(p);assert.equal(saved.items.length,2);assert.deepEqual(saved.items[1],original);
+ assert.equal(await (await p.element('#compare-clear')).isEnabled(),true);
+ await p.click('#compare-current');const currentTable=await p.driver.executeScript('return document.getElementById("compare-result").innerHTML');
+ await chooseCopy(p,copyPayload([importItem('clear-import-qa','Importada limpeza QA')]));
+ await p.driver.executeScript('window.__qaClearFileText=File.prototype.text;File.prototype.text=function(){const file=this;return new Promise(resolve=>{window.__qaClearFileRelease=()=>resolve(window.__qaClearFileText.call(file))})}');
+ await p.click('#sim-import');await p.waitText('#sim-feedback','Lendo cópia local...');
+ try{
+  assert.equal(await (await p.element('#compare-clear')).isEnabled(),false);
+  await p.driver.executeScript('document.getElementById("compare-clear").dispatchEvent(new Event("click",{bubbles:true}))');
+  assert.deepEqual(await comparisonSelection15(p),selection);assert.equal(await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),currentTable);
+  assert.deepEqual(await savedItems(p),saved);
+  await p.driver.executeScript('File.prototype.text=window.__qaClearFileText;window.__qaClearFileRelease()');
+  const dialog=await p.driver.wait(until.alertIsPresent(),10000);assert.match(await dialog.getText(),/Adicionar 1 simulação/);await dialog.dismiss();
+  await waitSaveIdle(p);await p.waitText('#sim-feedback','Importação cancelada.');
+ }finally{await p.driver.executeScript('File.prototype.text=window.__qaClearFileText;if(window.__qaClearFileRelease)window.__qaClearFileRelease()');}
+ assert.equal(await (await p.element('#compare-clear')).isEnabled(),true);
+ await watchRefreshWrites(p);await p.click('#compare-clear');await assertComparisonCleared15(p);
+ await assertRefreshReadOnly(p,fields,'Rascunho limpeza pendente QA');assert.deepEqual(await savedItems(p),saved);
+});
