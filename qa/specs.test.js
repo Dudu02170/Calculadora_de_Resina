@@ -1661,3 +1661,50 @@ scenario('limpar comparacao fica bloqueado durante Web Lock e leitura de importa
  await watchRefreshWrites(p);await p.click('#compare-clear');await assertComparisonCleared15(p);
  await assertRefreshReadOnly(p,fields,'Rascunho limpeza pendente QA');assert.deepEqual(await savedItems(p),saved);
 });
+
+
+scenario('rotulos das medidas nomeiam e focam campos de todos os formatos sem alterar calculo ou registros',async p=>{
+ await p.open('/calc.html');
+ const names={'rc-l':'Comprimento (cm)','rc-w':'Largura (cm)','rc-h':'Profundidade (cm)',
+  'cc-d':'Diâmetro (cm)','cc-h':'Profundidade (cm)',
+  'rcoat-l':'Comprimento (cm)','rcoat-w':'Largura (cm)','rcoat-t':'Espessura (mm)',
+  'ccoat-d':'Diâmetro (cm)','ccoat-t':'Espessura (mm)','sph-d':'Diâmetro (cm)','hsph-d':'Diâmetro (cm)'};
+ for(const [shape,values,expected] of shapes){
+  await p.click('label[for="calc-shape-'+shape+'"]');await inputs(p,values);await p.waitText('#uso-result-value',expected);
+  const fields=await currentCalculation(p),output=await result(p);
+  for(const id of Object.keys(values)){
+   const input=await p.element('#'+id);
+   assert.equal((await input.getAccessibleName()).toLocaleLowerCase('pt-BR'),names[id].toLocaleLowerCase('pt-BR'));
+   assert.equal(await p.driver.executeScript('const e=document.getElementById(arguments[0]);return e.labels.length===1&&e.labels[0].control===e',id),true);
+   await p.click('label[for="'+id+'"]');
+   assert.equal(await p.driver.executeScript('return document.activeElement.id'),id);
+  }
+  assert.deepEqual(await currentCalculation(p),fields);assert.equal(await result(p),output);assert.equal(await savedItems(p),null);
+ }
+});
+scenario('rotulos dos componentes focam controles e preservam presets unidades salvamento e restauracao',async p=>{
+ await p.open('/calc.html');await p.click('label[for="calc-mode-comp"]');await p.fill('#comp-total',300);
+ const names={'comp-ra':'Componente A','comp-rb':'Componente B','comp-total':'Quantidade total','comp-unit':'Unidade'};
+ const initial=await currentCalculation(p);
+ for(const [id,name] of Object.entries(names)){
+  const element=await p.element('#'+id);
+  assert.equal((await element.getAccessibleName()).toLocaleLowerCase('pt-BR'),name.toLocaleLowerCase('pt-BR'));
+  assert.equal(await p.driver.executeScript('const e=document.getElementById(arguments[0]);return e.labels.length===1&&e.labels[0].control===e',id),true);
+  await p.click('label[for="'+id+'"]');assert.equal(await p.driver.executeScript('return document.activeElement.id'),id);
+ }
+ assert.deepEqual(await currentCalculation(p),initial);assert.equal(await savedItems(p),null);
+ assert.deepEqual(await componentAmounts(p),['200,0 g (66.7%)','100,0 g (33.3%)']);
+ await p.click('.preset-btn[data-ra="3"]');await p.fill('#comp-total',400);
+ assert.deepEqual(await componentAmounts(p),['300,0 g (75.0%)','100,0 g (25.0%)']);
+ await p.select('#comp-unit','kg');await p.fill('#comp-total',4);
+ assert.deepEqual(await componentAmounts(p),['3,000 kg (75.0%)','1,000 kg (25.0%)']);
+ await saveNamed(p,'Rótulos componentes QA');const saved=await savedItems(p),item=saved.items[0];
+ assert.deepEqual(item.snapshot,{mode:'comp',a:3,b:1,total:4,unit:'kg'});
+ await p.fill('#comp-total',8);await p.driver.navigate().refresh();await p.click('[data-sim-restore="'+item.id+'"]');
+ assert.deepEqual(await componentAmounts(p),['3,000 kg (75.0%)','1,000 kg (25.0%)']);
+ assert.deepEqual(await savedItems(p),saved);
+ for(const id of Object.keys(names)){
+  await p.click('label[for="'+id+'"]');assert.equal(await p.driver.executeScript('return document.activeElement.id'),id);
+ }
+ assert.deepEqual(await savedItems(p),saved);
+});

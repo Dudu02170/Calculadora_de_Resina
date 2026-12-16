@@ -74,7 +74,7 @@
 .ratio-wrap { text-align: center; }
 .ratio-wrap input { width: 84px; padding: 12px; border: 2px solid #e4e8ef; border-radius: 10px; font-size: 20px; font-weight: 800; text-align: center; color: #06193d; outline: none; }
 .ratio-wrap input:focus { border-color: #f3c200; }
-.ratio-wrap .lbl { font-size: 11px; font-weight: 700; color: #9eaab7; margin-top: 5px; text-transform: uppercase; }
+.ratio-wrap .lbl { display: block; font-size: 11px; font-weight: 700; color: #9eaab7; margin-top: 5px; text-transform: uppercase; }
 .ratio-sep { font-size: 26px; font-weight: 900; color: #06193d; margin-bottom: 20px; }
 .presets { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 12px; }
 .preset-btn { padding: 6px 12px; border: 2px solid #e4e8ef; border-radius: 7px; background: #fff; cursor: pointer; font-size: 12px; font-weight: 700; color: #06193d; transition: all .15s; }
