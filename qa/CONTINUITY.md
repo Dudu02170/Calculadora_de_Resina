@@ -216,3 +216,8 @@ Defeito reconfirmado na marcação: os doze campos de medidas tinham rótulos vi
 Aceitação: nos seis formatos, cada medida tem nome acessível com sua unidade cm/mm, uma associação nativa e foco por clique, sem alterar entradas, resultado ou armazenamento. A/B, total e unidade também têm nome/foco; presets, g/kg, salvamento e restauração preservam resultados independentes conhecidos. Dois Selenium novos, 121 previstos, com os 119 anteriores literalmente intactos. Conferir resultado integral e logs no Actions/PR #2.
 
 Inspeção numérica anterior a esta entrega: uma suspeita de perda da parcela A em proporções extremas não se confirmou; quatro exemplos representáveis e onze referências/recusas mantiveram o comportamento existente. A tentativa de ajuste foi descartada e calc.js permanece idêntico ao SHA anterior. Não há novo backend Java compatível. Limites: nome acessível e foco pelo WebDriver no Chrome, sem sessão com leitor de tela, outros navegadores ou integração Tray/checkout. Dados fictícios e Storage em origem isolada; sem produção ou serviço/dependência nova. Branch feat/simulacoes-salvas → qa/test-automation, PR #2 dependente do #1 ainda aberto; fora da main.
+
+
+## 17/12/2026 — Exportação da lista visível
+
+Baixar lista visível gera uma cópia JSON no esquema de importação existente, na ordem exibida após busca e filtros. Uma lista vazia informa que não há registros para baixar. O novo cenário Selenium verifica o arquivo, a ordem e a preservação dos registros e do cálculo em edição.

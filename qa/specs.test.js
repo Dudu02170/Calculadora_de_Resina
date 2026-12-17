@@ -1708,3 +1708,25 @@ scenario('rotulos dos componentes focam controles e preservam presets unidades s
  }
  assert.deepEqual(await savedItems(p),saved);
 });
+
+
+scenario('JSON da lista visivel respeita busca ordem e preserva os registros salvos',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Alfa Peça QA',10);await clickSave(p);
+ await prepareProject(p,'Zeta Peça QA',20);await clickSave(p);
+ await prepareProject(p,'Outro QA',30);await clickSave(p);
+ const before=await savedItems(p),[other,zeta,alfa]=before.items;
+ assert.equal(other.name,'Outro QA');
+ await prepareProject(p,'Rascunho QA',40);const fields=await currentCalculation(p);
+ await watchRefreshWrites(p);
+ await p.fill('#sim-search','peca');await p.select('#sim-mode','uso');await p.select('#sim-order','name');
+ assert.deepEqual(await filteredSimulationIds(p),[alfa.id,zeta.id]);
+ await p.click('#sim-export-visible');await p.waitText('#sim-feedback','Download das simulações visíveis solicitado.');
+ const file=join(p.downloadDir,'simulacoes-visiveis-resina.json');
+ const downloaded=await p.driver.wait(async()=>{try{return JSON.parse(await readFile(file,'utf8'));}catch{return false;}},10000,'JSON da lista concluído');
+ assert.deepEqual(downloaded,{version:1,items:[alfa,zeta]});
+ await p.fill('#sim-search','inexistente');
+ await p.click('#sim-export-visible');await p.waitText('#sim-feedback','Nenhuma simulação visível para baixar.');
+ assert.deepEqual(await readdir(p.downloadDir),['simulacoes-visiveis-resina.json']);
+ assert.deepEqual(await savedItems(p),before);
+ await assertRefreshReadOnly(p,fields,'Rascunho QA');
+});
