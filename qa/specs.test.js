@@ -1730,3 +1730,35 @@ scenario('JSON da lista visivel respeita busca ordem e preserva os registros sal
  assert.deepEqual(await savedItems(p),before);
  await assertRefreshReadOnly(p,fields,'Rascunho QA');
 });
+
+
+scenario('copiar comparacao usa o mesmo texto do TXT e informa falha sem gravar simulacoes',async p=>{
+ await p.open('/calc.html');
+ assert.equal(await (await p.element('#compare-copy')).isEnabled(),false);
+ await prepareProject(p,'Primeira cópia QA',10);await clickSave(p);
+ await prepareProject(p,'Segunda cópia QA',20);await clickSave(p);
+ const before=await savedItems(p),[second,first]=before.items;
+ await prepareProject(p,'Rascunho cópia QA',30);const fields=await currentCalculation(p);
+ await watchRefreshWrites(p);
+ await p.select('#compare-first',first.id);await p.select('#compare-second',second.id);
+ await p.click('#compare-differences');await p.click('#compare-percentages');await p.click('#compare-sim');
+ await p.waitText('#compare-feedback','Comparação pronta.');
+ assert.equal(await (await p.element('#compare-copy')).isEnabled(),true);
+ // Adaptador controlado, sem acessar a área de transferência do ambiente.
+ await p.driver.executeScript('window.__qaCopied=[];Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>{window.__qaCopied.push(text);if(window.__qaCopyDenied)throw Error("QA negado")}}});');
+ await p.click('#compare-copy');await p.waitText('#compare-feedback','Comparação copiada.');
+ const [copied]=await p.driver.executeScript('return window.__qaCopied');
+ assert.match(copied,/Primeira simulação: Primeira cópia QA/);
+ assert.match(copied,/Diferenças \(segunda − primeira\)/);
+ assert.match(copied,/Variação relativa à primeira/);
+ await p.click('#compare-export');
+ const txt=await p.driver.wait(async()=>{try{return await readFile(join(p.downloadDir,'comparacao-resina.txt'),'utf8');}catch{return false;}},10000);
+ assert.equal(txt,copied);
+ await p.driver.executeScript('window.__qaCopyDenied=true');
+ await p.click('#compare-copy');await p.waitText('#compare-feedback','Use Baixar comparação (.txt).');
+ await p.waitText('#compare-result','Primeira cópia QA');
+ assert.deepEqual(await p.driver.executeScript('return window.__qaCopied'),[copied,copied]);
+ await p.click('#compare-clear');
+ assert.equal(await (await p.element('#compare-copy')).isEnabled(),false);
+ assert.deepEqual(await savedItems(p),before);await assertRefreshReadOnly(p,fields,'Rascunho cópia QA');
+});

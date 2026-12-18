@@ -103,10 +103,15 @@
     var result=components(s.a,s.b,s.total),dec=s.unit==='kg'?3:1;
     return 'Componentes '+s.a+':'+s.b+' · A: '+fmt(result.a,dec)+' '+s.unit+' · B: '+fmt(result.b,dec)+' '+s.unit;
   }
+  function updateComparisonOutput(){
+    ['compare-export','compare-copy'].forEach(function(id){
+      if($(id))$(id).disabled=saving||!comparisonText;
+    });
+  }
   function clearComparison(message){
     comparisonText='';comparisonUsesCurrent=false;
     if($('compare-swap'))$('compare-swap').disabled=saving;
-    if($('compare-export'))$('compare-export').disabled=true;
+    updateComparisonOutput();
     if($('compare-result'))$('compare-result').replaceChildren();
     if($('compare-feedback'))$('compare-feedback').textContent=message||'';
   }
@@ -219,7 +224,7 @@
       $('compare-result').appendChild(percentageResult);
       comparisonText+='\nVariação relativa à primeira (%):\n'+percentages.join('\n')+'\n';
     }
-    if($('compare-export'))$('compare-export').disabled=saving;
+    updateComparisonOutput();
     if($('compare-swap'))$('compare-swap').disabled=saving||comparisonUsesCurrent;
     $('compare-feedback').textContent=target?'Comparação pronta. Componentes em '+target+'; 1 kg = 1.000 g. Os registros e os campos atuais não foram alterados.':'Comparação pronta. Os registros e os campos atuais não foram alterados.';
   }
@@ -235,6 +240,16 @@
     if(!first.value||!second.value||first.value===second.value){compareSaved();return;}
     var previous=first.value;first.value=second.value;second.value=previous;
     compareSaved();
+  }
+  async function copyComparison(){
+    if(saving||!comparisonText)return;
+    var text=comparisonText;
+    try{
+      await navigator.clipboard.writeText(text);
+      if(!saving&&comparisonText===text)$('compare-feedback').textContent='Comparação copiada.';
+    }catch(error){
+      if(!saving&&comparisonText===text)$('compare-feedback').textContent='Não foi possível copiar a comparação. Use Baixar comparação (.txt).';
+    }
   }
   function exportComparison(){
     if(saving||!comparisonText)return;
@@ -311,7 +326,7 @@
   }
   function savingState(active){
     saving=active;
-    if($('compare-export'))$('compare-export').disabled=active||!comparisonText;
+    updateComparisonOutput();
     if($('save-sim')){$('save-sim').disabled=active;$('save-sim').textContent=active?'Salvando...':'Salvar simulação atual';}
     document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],[data-sim-duplicate],[data-sim-export],#sim-refresh,#sim-export,#sim-export-visible,#sim-reset,#sim-import,#sim-import-file,#sim-search,#sim-mode,#sim-order,#sim-clear-filters,#compare-swap,#compare-current,#compare-clear,#compare-differences,#compare-percentages').forEach(function(button){button.disabled=active||(button.id==='compare-swap'&&comparisonUsesCurrent);});
   }
@@ -497,6 +512,7 @@
     if($('compare-differences'))$('compare-differences').addEventListener('change',function(){if(!saving)clearComparison('Opção de diferenças alterada. Compare novamente.');});
     if($('compare-percentages'))$('compare-percentages').addEventListener('change',function(){if(!saving)clearComparison('Opção de variação percentual alterada. Compare novamente.');});
     if($('compare-export'))$('compare-export').addEventListener('click',exportComparison);
+    if($('compare-copy'))$('compare-copy').addEventListener('click',copyComparison);
     if($('compare-swap'))$('compare-swap').addEventListener('click',swapComparison);
     if($('compare-clear'))$('compare-clear').addEventListener('click',resetComparison);
     if($('compare-current'))$('compare-current').addEventListener('click',function(){compareSaved(true);});

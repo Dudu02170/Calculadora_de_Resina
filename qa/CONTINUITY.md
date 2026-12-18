@@ -221,3 +221,8 @@ Inspeção numérica anterior a esta entrega: uma suspeita de perda da parcela A
 ## 17/12/2026 — Exportação da lista visível
 
 Baixar lista visível gera uma cópia JSON no esquema de importação existente, na ordem exibida após busca e filtros. Uma lista vazia informa que não há registros para baixar. O novo cenário Selenium verifica o arquivo, a ordem e a preservação dos registros e do cálculo em edição.
+
+
+## Copiar comparação como texto (18/12/2026)
+
+O botão Copiar comparação usa o mesmo texto do download TXT, incluindo diferenças e percentuais quando exibidos. Fica disponível com uma comparação pronta e volta a ficar indisponível ao limpar ou invalidar a tabela. Se a área de transferência falhar, a interface oferece o download TXT. O cenário Selenium compara os dois conteúdos com um adaptador de clipboard e confere a preservação dos dados.
