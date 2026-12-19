@@ -226,3 +226,8 @@ Baixar lista visível gera uma cópia JSON no esquema de importação existente,
 ## Copiar comparação como texto (18/12/2026)
 
 O botão Copiar comparação usa o mesmo texto do download TXT, incluindo diferenças e percentuais quando exibidos. Fica disponível com uma comparação pronta e volta a ficar indisponível ao limpar ou invalidar a tabela. Se a área de transferência falhar, a interface oferece o download TXT. O cenário Selenium compara os dois conteúdos com um adaptador de clipboard e confere a preservação dos dados.
+
+
+## Filtrar simulações salvas por formato (19/12/2026)
+
+A lista pode ser filtrada por formato de uso de resina, em combinação com nome e modo. Em Componentes A:B, o formato é pausado e volta a valer ao sair do modo. Limpar filtros restaura todos os formatos. O JSON da lista visível usa a mesma consulta, sem mudar a comparação ou os registros.

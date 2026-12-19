@@ -1762,3 +1762,35 @@ scenario('copiar comparacao usa o mesmo texto do TXT e informa falha sem gravar 
  assert.equal(await (await p.element('#compare-copy')).isEnabled(),false);
  assert.deepEqual(await savedItems(p),before);await assertRefreshReadOnly(p,fields,'Rascunho cópia QA');
 });
+
+
+scenario('formato filtra simulacoes e exportacao visivel sem alterar registros ou comparacao',async p=>{
+ await p.open('/calc.html');
+ await prepareProject(p,'Molde Retangular QA',10);await clickSave(p);
+ await p.click('label[for="calc-shape-cc"]');await inputs(p,{'cc-d':10,'cc-h':1});await p.fill('#sim-name','Molde Circular QA');await clickSave(p);
+ await p.click('label[for="calc-mode-comp"]');await p.fill('#comp-total',300);await p.fill('#sim-name','Componentes QA');await clickSave(p);
+ const before=await savedItems(p),[comp,circular,retangular]=before.items;
+ await p.click('label[for="calc-mode-uso"]');await chooseComparison(p,retangular.id,circular.id);
+ const fields=await currentCalculation(p);
+ const table=await p.driver.executeScript('return document.getElementById("compare-result").innerHTML');
+ await watchRefreshWrites(p);
+ await p.select('#sim-shape','calc-shape-cc');assert.deepEqual(await filteredSimulationIds(p),[circular.id]);
+ await p.fill('#sim-search','retangular');assert.deepEqual(await filteredSimulationIds(p),[]);
+ await p.fill('#sim-search','molde');assert.deepEqual(await filteredSimulationIds(p),[circular.id]);
+ await p.click('#sim-export-visible');
+ await p.waitText('#sim-feedback','Download das simulações visíveis solicitado.');
+ const file=join(p.downloadDir,'simulacoes-visiveis-resina.json');
+ const exported=await p.driver.wait(async()=>{try{return JSON.parse(await readFile(file,'utf8'));}catch{return false;}},10000);
+ assert.deepEqual(exported,{version:1,items:[circular]});
+ await p.fill('#sim-search','');await p.select('#sim-mode','comp');
+ assert.equal(await (await p.element('#sim-shape')).isEnabled(),false);
+ assert.deepEqual(await filteredSimulationIds(p),[comp.id]);
+ await p.select('#sim-mode','uso');
+ assert.equal(await (await p.element('#sim-shape')).isEnabled(),true);
+ assert.deepEqual(await filteredSimulationIds(p),[circular.id]);
+ await p.click('#sim-clear-filters');
+ assert.equal(await (await p.element('#sim-shape')).getAttribute('value'),'');
+ assert.deepEqual(await filteredSimulationIds(p),[comp.id,circular.id,retangular.id]);
+ assert.equal(await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),table);
+ assert.deepEqual(await savedItems(p),before);await assertRefreshReadOnly(p,fields,'Componentes QA');
+});
