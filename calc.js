@@ -514,7 +514,6 @@
     if($('sim-search'))$('sim-search').addEventListener('input',filterSaved);
     if($('sim-mode'))$('sim-mode').addEventListener('change',filterSaved);
     if($('sim-shape')){
-      Object.keys(shapes).forEach(function(key){$('sim-shape').add(new Option(shapes[key][0],key));});
       $('sim-shape').addEventListener('change',filterSaved);
       updateSavedShapeFilter();
     }
