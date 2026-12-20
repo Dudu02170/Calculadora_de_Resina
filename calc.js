@@ -298,13 +298,18 @@
     if($('sim-count'))$('sim-count').textContent=visible.length+' de '+simulations.length+' simulações';
     if(!simulations.length){var empty=document.createElement('li');empty.textContent='Nenhuma simulação salva.';list.appendChild(empty);return;}
     if(!visible.length){var missing=document.createElement('li');missing.textContent='Nenhuma simulação corresponde aos filtros.';list.appendChild(missing);return;}
-    visible.forEach(function(item){
+    visible.forEach(function(item,index){
       var row=document.createElement('li'),name=document.createElement('strong'),detail=document.createElement('p'),actions=document.createElement('div');
       name.textContent=item.name;detail.textContent=summary(item.snapshot);actions.className='sim-actions';
       [['Restaurar','data-sim-restore',function(){restore(item);}],['Atualizar com cálculo atual','data-sim-update',function(){updateSaved(item);}],['Renomear','data-sim-rename',function(){renameSaved(item);}],['Duplicar','data-sim-duplicate',function(){duplicateSaved(item);}],['Baixar JSON','data-sim-export',function(){exportSimulation(item);}],['Remover','data-sim-remove',function(){
         if(saving)return;
         if(confirm('Remover a simulação "'+item.name+'"?'))persist(simulations.filter(function(other){return other.id!==item.id;}),'Simulação removida.');
-      }]].forEach(function(action){var button=document.createElement('button');button.type='button';button.className='preset-btn';button.textContent=action[0];button.setAttribute(action[1],item.id);button.addEventListener('click',action[2]);actions.appendChild(button);});
+      }]].forEach(function(action){
+        var button=document.createElement('button');
+        button.type='button';button.className='preset-btn';button.textContent=action[0];
+        button.setAttribute('aria-label',action[0]+': '+item.name+' (simulação '+(index+1)+' de '+visible.length+')');
+        button.setAttribute(action[1],item.id);button.addEventListener('click',action[2]);actions.appendChild(button);
+      });
       row.append(name,detail,actions);list.appendChild(row);
     });
   }

@@ -1794,3 +1794,33 @@ scenario('formato filtra simulacoes e exportacao visivel sem alterar registros o
  assert.equal(await p.driver.executeScript('return document.getElementById("compare-result").innerHTML'),table);
  assert.deepEqual(await savedItems(p),before);await assertRefreshReadOnly(p,fields,'Componentes QA');
 });
+
+
+scenario('acoes identificam simulacoes de mesmo nome e preservam o registro acionado pelo teclado',async p=>{
+ await p.open('/calc.html');
+ await prepareProject(p,'Molde QA',10);await clickSave(p);
+ await prepareProject(p,'Outro QA',15);await clickSave(p);
+ await prepareProject(p,'Molde QA',20);await clickSave(p);
+ const before=await savedItems(p),[second,other,first]=before.items;
+ assert.equal(other.name,'Outro QA');
+ await prepareProject(p,'Rascunho QA',30);await watchRefreshWrites(p);
+ await p.fill('#sim-search','molde');
+ assert.deepEqual(await filteredSimulationIds(p),[second.id,first.id]);
+
+ const actions=[['restore','Restaurar'],['update','Atualizar com cálculo atual'],['rename','Renomear'],
+  ['duplicate','Duplicar'],['export','Baixar JSON'],['remove','Remover']];
+ for(const [id,label] of actions){
+  for(const [index,item] of [second,first].entries()){
+   const button=await p.element('[data-sim-'+id+'="'+item.id+'"]');
+   assert.equal(await button.getText(),label);
+   assert.equal(await button.getAccessibleName(),label+': Molde QA (simulação '+(index+1)+' de 2)');
+  }
+ }
+ await (await p.element('[data-sim-restore="'+first.id+'"]')).sendKeys(Key.ENTER);
+ await p.waitText('#sim-feedback','Simulação restaurada');
+ assert.equal(await (await p.element('#rc-l')).getAttribute('value'),'10');
+ assert.equal(await (await p.element('#sim-name')).getAttribute('value'),'Molde QA');
+ assert.deepEqual(await filteredSimulationIds(p),[second.id,first.id]);
+ assert.deepEqual(await savedItems(p),before);
+ assert.deepEqual(await p.driver.executeScript('return window.__qaRefreshWrites'),[]);
+});
