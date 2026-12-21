@@ -268,26 +268,29 @@
   function simulationSearch(value){
     return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
   }
-  function updateSavedShapeFilter(){
-    var shape=$('sim-shape');
-    if(shape)shape.disabled=saving||$('sim-mode')?.value==='comp';
+  function updateSavedModeFilters(){
+    var shape=$('sim-shape'),unit=$('sim-unit'),mode=$('sim-mode')?.value;
+    if(shape)shape.disabled=saving||mode==='comp';
+    if(unit)unit.disabled=saving||mode!=='comp';
   }
   function filterSaved(){
     if(saving)return;
-    updateSavedShapeFilter();
+    updateSavedModeFilters();
     renderSaved(true);
   }
   function clearSavedFilters(){
     if(saving)return;
     $('sim-search').value='';$('sim-mode').value='';
     if($('sim-shape'))$('sim-shape').value='';
+    if($('sim-unit'))$('sim-unit').value='';
     filterSaved();$('sim-search').focus();
   }
   function visibleSimulations(){
     var query=simulationSearch($('sim-search')?$('sim-search').value:''),mode=$('sim-mode')?$('sim-mode').value:'';
     var shape=mode==='comp'?'':($('sim-shape')?.value||'');
+    var unit=mode==='comp'?($('sim-unit')?.value||''):'';
     var visible=simulations.filter(function(item){
-      return (!mode||item.snapshot.mode===mode)&&(!shape||item.snapshot.shape===shape)&&(!query||simulationSearch(item.name).includes(query));
+      return (!mode||item.snapshot.mode===mode)&&(!shape||item.snapshot.shape===shape)&&(!unit||item.snapshot.unit===unit)&&(!query||simulationSearch(item.name).includes(query));
     });
     if($('sim-order')&&$('sim-order').value==='name')visible.sort(function(a,b){return a.name.localeCompare(b.name,'pt-BR',{sensitivity:'base',numeric:true});});
     return visible;
@@ -342,7 +345,7 @@
   function savingState(active){
     saving=active;
     updateComparisonOutput();
-    updateSavedShapeFilter();
+    updateSavedModeFilters();
     if($('save-sim')){$('save-sim').disabled=active;$('save-sim').textContent=active?'Salvando...':'Salvar simulação atual';}
     document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],[data-sim-duplicate],[data-sim-export],#sim-refresh,#sim-export,#sim-export-visible,#sim-reset,#sim-import,#sim-import-file,#sim-search,#sim-mode,#sim-order,#sim-clear-filters,#compare-swap,#compare-current,#compare-clear,#compare-differences,#compare-percentages').forEach(function(button){button.disabled=active||(button.id==='compare-swap'&&comparisonUsesCurrent);});
   }
@@ -518,10 +521,9 @@
     }
     if($('sim-search'))$('sim-search').addEventListener('input',filterSaved);
     if($('sim-mode'))$('sim-mode').addEventListener('change',filterSaved);
-    if($('sim-shape')){
-      $('sim-shape').addEventListener('change',filterSaved);
-      updateSavedShapeFilter();
-    }
+    if($('sim-shape'))$('sim-shape').addEventListener('change',filterSaved);
+    if($('sim-unit'))$('sim-unit').addEventListener('change',filterSaved);
+    updateSavedModeFilters();
     if($('sim-order'))$('sim-order').addEventListener('change',filterSaved);
     if($('sim-clear-filters'))$('sim-clear-filters').addEventListener('click',clearSavedFilters);
     if($('sim-refresh'))$('sim-refresh').addEventListener('click',refreshSaved);

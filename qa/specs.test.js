@@ -1824,3 +1824,36 @@ scenario('acoes identificam simulacoes de mesmo nome e preservam o registro acio
  assert.deepEqual(await savedItems(p),before);
  assert.deepEqual(await p.driver.executeScript('return window.__qaRefreshWrites'),[]);
 });
+
+
+scenario('unidade filtra componentes salvos e JSON sem alterar comparacao ou armazenamento',async p=>{
+ await p.open('/calc.html');
+ await prepareProject(p,'Molde QA',10);await clickSave(p);
+ await p.click('label[for="calc-mode-comp"]');
+ await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':300});
+ await p.select('#comp-unit','g');await saveNamed(p,'Massa QA');
+ await p.select('#comp-unit','ml');await saveNamed(p,'Volume QA');
+ const before=await savedItems(p),[volume,mass,mold]=before.items;
+ const fields=await currentCalculation(p);
+ const options=()=>p.driver.executeScript('return [...document.querySelectorAll("#compare-first option")].map(o=>o.value)');
+ const allOptions=await options();
+ await watchRefreshWrites(p);
+ const unit=await p.element('#sim-unit');
+ assert.equal(await unit.isEnabled(),false);
+ await p.select('#sim-mode','comp');assert.equal(await unit.isEnabled(),true);
+ await p.select('#sim-unit','ml');assert.deepEqual(await filteredSimulationIds(p),[volume.id]);
+ await p.fill('#sim-search','massa');assert.deepEqual(await filteredSimulationIds(p),[]);
+ await p.fill('#sim-search','');await p.click('#sim-export-visible');
+ const file=join(p.downloadDir,'simulacoes-visiveis-resina.json');
+ const exported=await p.driver.wait(async()=>{try{return JSON.parse(await readFile(file,'utf8'));}catch{return false;}},10000);
+ assert.deepEqual(exported,{version:1,items:[volume]});
+ await p.select('#sim-mode','uso');assert.equal(await unit.isEnabled(),false);
+ assert.deepEqual(await filteredSimulationIds(p),[mold.id]);
+ await p.select('#sim-mode','comp');assert.deepEqual(await filteredSimulationIds(p),[volume.id]);
+ await p.click('#sim-clear-filters');assert.equal(await unit.getAttribute('value'),'');
+ assert.equal(await unit.isEnabled(),false);
+ assert.deepEqual(await filteredSimulationIds(p),[volume.id,mass.id,mold.id]);
+ assert.deepEqual(await options(),allOptions);
+ assert.deepEqual(await savedItems(p),before);
+ await assertRefreshReadOnly(p,fields,'Volume QA');
+});
