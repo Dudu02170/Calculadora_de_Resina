@@ -1857,3 +1857,34 @@ scenario('unidade filtra componentes salvos e JSON sem alterar comparacao ou arm
  assert.deepEqual(await savedItems(p),before);
  await assertRefreshReadOnly(p,fields,'Volume QA');
 });
+
+
+scenario('comparacao entre salvas aguarda atualizacao pendente no Web Lock',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Primeira QA',10);await clickSave(p);
+ await prepareProject(p,'Segunda QA',20);await clickSave(p);
+ const before=await savedItems(p),[second,first]=before.items;
+ await prepareProject(p,'Rascunho QA',40);
+ const fields=await currentCalculation(p);
+ await p.select('#compare-first',first.id);await p.select('#compare-second',second.id);
+ assert.deepEqual(await comparisonRows(p),[]);
+ await p.driver.executeScript('navigator.locks.request(arguments[0],()=>new Promise(resolve=>{window.__qaSavedComparisonRelease=resolve}))',storageKey);
+ await p.driver.wait(()=>p.driver.executeScript('return typeof window.__qaSavedComparisonRelease==="function"'),10000);
+ try{
+  await p.click('[data-sim-update="'+first.id+'"]');
+  await p.alert(/Atualizar a simulação/);await p.waitText('#save-sim','Salvando...');
+  assert.equal(await (await p.element('#compare-sim')).isEnabled(),false);
+  await p.driver.executeScript('document.getElementById("compare-sim").dispatchEvent(new Event("click",{bubbles:true}));');
+  assert.deepEqual(await comparisonRows(p),[]);
+  assert.deepEqual(await savedItems(p),before);
+  await p.driver.executeScript('window.__qaSavedComparisonRelease()');
+  await waitSaveIdle(p);await p.waitText('#sim-feedback','Simulação atualizada.');
+ }finally{await p.driver.executeScript('if(window.__qaSavedComparisonRelease)window.__qaSavedComparisonRelease()');}
+ assert.equal(await (await p.element('#compare-sim')).isEnabled(),true);
+ assert.deepEqual(await comparisonRows(p),[]);
+ await p.click('#compare-sim');await p.waitText('#compare-feedback','Comparação pronta.');
+ const after=await savedItems(p);
+ assert.equal(after.items[1].snapshot.values[0],40);
+ assert.deepEqual(after.items[0],second);
+ assert.ok((await comparisonRows(p)).flat().some(value=>value.includes('40')));
+ assert.deepEqual(await currentCalculation(p),fields);
+});
