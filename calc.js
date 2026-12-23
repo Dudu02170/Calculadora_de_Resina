@@ -347,7 +347,7 @@
     updateComparisonOutput();
     updateSavedModeFilters();
     if($('save-sim')){$('save-sim').disabled=active;$('save-sim').textContent=active?'Salvando...':'Salvar simulação atual';}
-    document.querySelectorAll('[data-sim-remove],[data-sim-rename],[data-sim-update],[data-sim-duplicate],[data-sim-export],#sim-refresh,#sim-export,#sim-export-visible,#sim-reset,#sim-import,#sim-import-file,#sim-search,#sim-mode,#sim-order,#sim-clear-filters,#compare-sim,#compare-swap,#compare-current,#compare-clear,#compare-differences,#compare-percentages').forEach(function(button){button.disabled=active||(button.id==='compare-swap'&&comparisonUsesCurrent);});
+    document.querySelectorAll('[data-sim-restore],[data-sim-remove],[data-sim-rename],[data-sim-update],[data-sim-duplicate],[data-sim-export],#sim-refresh,#sim-export,#sim-export-visible,#sim-reset,#sim-import,#sim-import-file,#sim-search,#sim-mode,#sim-order,#sim-clear-filters,#compare-sim,#compare-swap,#compare-current,#compare-clear,#compare-differences,#compare-percentages').forEach(function(button){button.disabled=active||(button.id==='compare-swap'&&comparisonUsesCurrent);});
   }
   function storageChanged(){
     loadSaved();
@@ -495,6 +495,7 @@
     persist(simulations.map(function(current){return current.id===item.id?{id:current.id,name:name,snapshot:current.snapshot}:current;}),'Simulação renomeada. Os campos atuais foram mantidos.');
   }
   function restore(item){
+    if(saving)return;
     var s=item.snapshot;
     $(s.mode==='uso'?'calc-mode-uso':'calc-mode-comp').checked=true;
     if(s.mode==='uso'){$(s.shape).checked=true;shapes[s.shape][1].forEach(function(id,i){$(id).value=s.values[i];});$('uso-density').value=s.density;}

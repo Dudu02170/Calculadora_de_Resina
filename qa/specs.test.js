@@ -1888,3 +1888,27 @@ scenario('comparacao entre salvas aguarda atualizacao pendente no Web Lock',asyn
  assert.ok((await comparisonRows(p)).flat().some(value=>value.includes('40')));
  assert.deepEqual(await currentCalculation(p),fields);
 });
+
+scenario('restaurar simulacao aguarda gravacao pendente sem trocar campos do calculo',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Salva QA',10);await clickSave(p);
+ const before=await savedItems(p),original=before.items[0];
+ await prepareProject(p,'Rascunho QA',40);const fields=await currentCalculation(p);
+ await p.driver.executeScript('navigator.locks.request(arguments[0],()=>new Promise(resolve=>{window.__qaRestoreRelease=resolve}))',storageKey);
+ await p.driver.wait(()=>p.driver.executeScript('return typeof window.__qaRestoreRelease==="function"'),10000);
+ try{
+  await p.click('#save-sim');await p.waitText('#save-sim','Salvando...');
+  const selector='[data-sim-restore="'+original.id+'"]';
+  assert.equal(await (await p.element(selector)).isEnabled(),false);
+  await p.driver.executeScript('document.querySelector(arguments[0]).dispatchEvent(new Event("click",{bubbles:true}));',selector);
+  assert.deepEqual(await currentCalculation(p),fields);
+  assert.equal(await (await p.element('#sim-name')).getAttribute('value'),'Rascunho QA');
+  assert.deepEqual(await savedItems(p),before);
+  await p.driver.executeScript('window.__qaRestoreRelease()');await waitSaveIdle(p);
+ }finally{await p.driver.executeScript('if(window.__qaRestoreRelease)window.__qaRestoreRelease()');}
+ const saved=await savedItems(p);assert.equal(saved.items.length,2);
+ const button=await p.element('[data-sim-restore="'+original.id+'"]');
+ assert.equal(await button.isEnabled(),true);await button.click();
+ await p.waitText('#sim-feedback','Simulação restaurada.');
+ assert.equal(await (await p.element('#rc-l')).getAttribute('value'),'10');
+ assert.deepEqual(await savedItems(p),saved);
+});
