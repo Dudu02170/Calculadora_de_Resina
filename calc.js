@@ -93,7 +93,7 @@
       '<div class="calc-result-item"><span class="calc-result-label">Proporção utilizada</span><span class="calc-result-value">'+s.a+'<span class="calc-unit">:</span>'+s.b+'</span></div>';
   }
 
-  var storageKey='colmeia.resina.simulations.v1',simulations=[],readable=true,knownRaw=null,saving=false,recoveryRaw,comparisonText='',comparisonUsesCurrent=false;
+  var storageKey='colmeia.resina.simulations.v1',simulations=[],readable=true,knownRaw=null,saving=false,recoveryRaw,comparisonText='',comparisonUsesCurrent=false,comparisonCopyRevision=0;
   function feedback(text){if($('sim-feedback'))$('sim-feedback').textContent=text;}
   function measurements(s){
     return s.values.map(function(value,i){return value+' '+((s.shape==='calc-shape-rcoat'&&i===2)||(s.shape==='calc-shape-ccoat'&&i===1)?'mm':'cm');}).join(' × ');
@@ -109,6 +109,7 @@
     });
   }
   function clearComparison(message){
+    comparisonCopyRevision++;
     comparisonText='';comparisonUsesCurrent=false;
     if($('compare-swap'))$('compare-swap').disabled=saving;
     updateComparisonOutput();
@@ -243,16 +244,17 @@
   }
   async function copyComparison(){
     if(saving||!comparisonText)return;
-    var text=comparisonText;
+    var text=comparisonText,revision=++comparisonCopyRevision;
     try{
       await navigator.clipboard.writeText(text);
-      if(!saving&&comparisonText===text)$('compare-feedback').textContent='Comparação copiada.';
+      if(revision===comparisonCopyRevision&&!saving&&comparisonText===text)$('compare-feedback').textContent='Comparação copiada.';
     }catch(error){
-      if(!saving&&comparisonText===text)$('compare-feedback').textContent='Não foi possível copiar a comparação. Use Baixar comparação (.txt).';
+      if(revision===comparisonCopyRevision&&!saving&&comparisonText===text)$('compare-feedback').textContent='Não foi possível copiar a comparação. Use Baixar comparação (.txt).';
     }
   }
   function exportComparison(){
     if(saving||!comparisonText)return;
+    comparisonCopyRevision++;
     var url,link;
     try{
       url=URL.createObjectURL(new Blob([comparisonText],{type:'text/plain;charset=utf-8'}));

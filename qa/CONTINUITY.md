@@ -231,3 +231,9 @@ O botão Copiar comparação usa o mesmo texto do download TXT, incluindo difere
 ## Filtrar simulações salvas por formato (19/12/2026)
 
 A lista pode ser filtrada por formato de uso de resina, em combinação com nome e modo. Em Componentes A:B, o formato é pausado e volta a valer ao sair do modo. Limpar filtros restaura todos os formatos. O JSON da lista visível usa a mesma consulta, sem mudar a comparação ou os registros.
+
+
+## 24/12/2026 — Conclusões obsoletas da cópia da comparação
+Reconfirmado com copyComparison real e clipboard fictício: duas cópias do mesmo texto concluídas fora de ordem permitiam que a falha antiga substituísse o sucesso mais recente. A igualdade do texto não identifica a tentativa. Agora cada cópia captura uma revisão; limpar/recomparar e exportar TXT também invalidam conclusões antigas. Só a tentativa vigente pode publicar seu resultado, mantendo as guardas de texto/gravação existentes.
+
+Aceitação: três Selenium novos cobrem sucesso/falha mais recentes em ambas as ordens, recomparação de texto idêntico após limpeza, download TXT real, tabela/filtros/cálculo e Storage preservados. Os 128 cenários anteriores permanecem. Clipboard é controlado explicitamente; UI/Storage/download são reais no Chrome isolado. Não altera fórmulas, formato salvo, dependências ou integração Tray/checkout. Reproduzir cd qa && npm install && npm test; conferir Actions/logs no PR #2. Sem backend Java, dados reais ou envio externo; não valida clipboard/permissões do sistema ou outros navegadores.

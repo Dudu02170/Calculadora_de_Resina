@@ -1912,3 +1912,51 @@ scenario('restaurar simulacao aguarda gravacao pendente sem trocar campos do cal
  assert.equal(await (await p.element('#rc-l')).getAttribute('value'),'10');
  assert.deepEqual(await savedItems(p),saved);
 });
+
+for(const latestFails of [false,true]){
+ scenario('copia antiga nao altera aviso da tentativa mais recente: '+(latestFails?'falha':'sucesso'),async p=>{
+  await p.open('/calc.html');await prepareProject(p,'Primeira QA',10);await clickSave(p);
+  await prepareProject(p,'Segunda QA',20);await clickSave(p);
+  const before=await savedItems(p),[second,first]=before.items;
+  await prepareProject(p,'Rascunho QA',40);const fields=await currentCalculation(p);
+  await chooseComparison(p,first.id,second.id);const rows=await comparisonRows(p);
+  await p.fill('#sim-search','primeira');await watchRefreshWrites(p);
+  await p.driver.executeScript('window.__qaComparisonCopies=[];Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:text=>new Promise((resolve,reject)=>window.__qaComparisonCopies.push({text,resolve,reject}))}});');
+  await p.click('#compare-copy');await p.click('#compare-copy');
+  assert.equal(await p.driver.executeScript('return window.__qaComparisonCopies.length'),2);
+  assert.equal(await p.driver.executeScript('return window.__qaComparisonCopies[0].text===window.__qaComparisonCopies[1].text'),true);
+  await p.driver.executeScript('const item=window.__qaComparisonCopies[1];if(arguments[0])item.reject(new Error("QA atual"));else item.resolve();',latestFails);
+  const expected=latestFails?'Não foi possível copiar a comparação. Use Baixar comparação (.txt).':'Comparação copiada.';
+  await p.waitText('#compare-feedback',expected);
+  await p.driver.executeAsyncScript('const done=arguments[arguments.length-1],item=window.__qaComparisonCopies[0];if(arguments[0])item.resolve();else item.reject(new Error("QA anterior"));setTimeout(()=>done(true),0);',latestFails);
+  assert.equal(await p.text('#compare-feedback'),expected);
+  assert.deepEqual(await comparisonRows(p),rows);
+  assert.equal(await (await p.element('#sim-search')).getAttribute('value'),'primeira');
+  assert.deepEqual(await savedItems(p),before);await assertRefreshReadOnly(p,fields,'Rascunho QA');
+ });
+}
+
+scenario('copia pendente nao publica aviso depois de recomparar texto identico ou baixar TXT',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Primeira QA',10);await clickSave(p);
+ await prepareProject(p,'Segunda QA',20);await clickSave(p);
+ const before=await savedItems(p),[second,first]=before.items,fields=await currentCalculation(p);
+ await chooseComparison(p,first.id,second.id);const rows=await comparisonRows(p);
+ await watchRefreshWrites(p);
+ await p.driver.executeScript('window.__qaComparisonCopies=[];Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:text=>new Promise((resolve,reject)=>window.__qaComparisonCopies.push({text,resolve,reject}))}});');
+ await p.click('#compare-copy');await p.click('#compare-clear');
+ assert.equal(await (await p.element('#compare-copy')).isEnabled(),false);
+ await chooseComparison(p,first.id,second.id);
+ const ready=await p.text('#compare-feedback');
+ await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];window.__qaComparisonCopies[0].resolve();setTimeout(()=>done(true),0)');
+ assert.equal(await p.text('#compare-feedback'),ready);
+ await p.click('#compare-copy');
+ assert.equal(await p.driver.executeScript('return window.__qaComparisonCopies[0].text===window.__qaComparisonCopies[1].text'),true);
+ await p.click('#compare-export');await p.waitText('#compare-feedback','Download da comparação solicitado.');
+ const downloadNotice=await p.text('#compare-feedback');
+ const text=await p.driver.wait(async()=>{try{return await readFile(join(p.downloadDir,'comparacao-resina.txt'),'utf8');}catch{return false;}},10000);
+ assert.equal(text,await p.driver.executeScript('return window.__qaComparisonCopies[1].text'));
+ await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];window.__qaComparisonCopies[1].reject(new Error("QA apos download"));setTimeout(()=>done(true),0)');
+ assert.equal(await p.text('#compare-feedback'),downloadNotice);
+ assert.deepEqual(await comparisonRows(p),rows);assert.deepEqual(await savedItems(p),before);
+ await assertRefreshReadOnly(p,fields,'Segunda QA');
+});
