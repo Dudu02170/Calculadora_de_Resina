@@ -106,3 +106,6 @@ Marque **Mostrar diferenças (segunda − primeira)** para incluir na tela e no 
 
 ### Limpar comparação
 Use Limpar comparação para retirar as duas seleções, a tabela e o TXT preparado. O foco volta à primeira simulação; unidade comum, opções de diferenças/percentuais, filtros, registros salvos e cálculo atual são preservados. A ação fica indisponível durante gravação ou leitura de importação.
+
+
+**Ordenar por quantidade de resina:** escolha menor ou maior quantidade para classificar simulações de uso pelos kg recalculados das entradas salvas. Componentes A:B ficam no fim na ordem salva, sem conversão de unidades. Combina os filtros e o JSON da lista visível; não altera registros, comparação ou rascunho. Empates mantêm a ordem salva. Limpar filtros mantém a ordenação; recarregar retorna ao padrão.

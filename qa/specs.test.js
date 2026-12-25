@@ -1960,3 +1960,55 @@ scenario('copia pendente nao publica aviso depois de recomparar texto identico o
  assert.deepEqual(await comparisonRows(p),rows);assert.deepEqual(await savedItems(p),before);
  await assertRefreshReadOnly(p,fields,'Segunda QA');
 });
+
+scenario('ordena simulacoes pelo uso em kg combina filtros e exporta sem alterar registros',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Uso leve QA',10);await clickSave(p);
+ await prepareProject(p,'Uso pesado QA',30);await clickSave(p);
+ await prepareProject(p,'Uso empate <b>QA</b>',10);await clickSave(p);
+ await p.click('label[for="calc-shape-sph"]');await inputs(p,{'sph-d':10});await saveNamed(p,'Esfera QA');
+ await p.click('label[for="calc-mode-comp"]');await inputs(p,{'comp-ra':2,'comp-rb':1,'comp-total':300});
+ await p.select('#comp-unit','g');await saveNamed(p,'Componentes massa QA');
+ await p.select('#comp-unit','ml');await saveNamed(p,'Componentes volume QA');
+ const before=await savedItems(p),[volume,mass,sphere,tie,heavy,light]=before.items;
+ await chooseComparison(p,light.id,heavy.id);const comparison=await comparisonRows(p),fields=await currentCalculation(p);
+ await watchRefreshWrites(p);await p.select('#sim-order','mass-asc');
+ assert.deepEqual(await filteredSimulationIds(p),[tie.id,light.id,heavy.id,sphere.id,volume.id,mass.id]);
+ await p.select('#sim-order','mass-desc');
+ assert.deepEqual(await filteredSimulationIds(p),[sphere.id,heavy.id,tie.id,light.id,volume.id,mass.id]);
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#sim-list strong b").length'),0);
+ await p.select('#sim-mode','uso');await p.fill('#sim-search','uso');
+ assert.deepEqual(await filteredSimulationIds(p),[heavy.id,tie.id,light.id]);
+ await p.fill('#sim-search','');await p.select('#sim-shape','calc-shape-sph');assert.deepEqual(await filteredSimulationIds(p),[sphere.id]);
+ await p.select('#sim-mode','comp');assert.deepEqual(await filteredSimulationIds(p),[volume.id,mass.id]);
+ await p.select('#sim-unit','ml');assert.deepEqual(await filteredSimulationIds(p),[volume.id]);
+ await p.click('#sim-clear-filters');assert.equal(await (await p.element('#sim-order')).getAttribute('value'),'mass-desc');
+ const expected=[sphere,heavy,tie,light,volume,mass];assert.deepEqual(await filteredSimulationIds(p),expected.map(i=>i.id));
+ await p.click('#sim-export-visible');
+ const exported=await p.driver.wait(async()=>{try{return JSON.parse(await readFile(join(p.downloadDir,'simulacoes-visiveis-resina.json'),'utf8'));}catch{return false;}},10000);
+ assert.deepEqual(exported,{version:1,items:expected});
+ assert.deepEqual(await comparisonRows(p),comparison);assert.deepEqual(await savedItems(p),before);
+ await assertRefreshReadOnly(p,fields,'Componentes volume QA');
+ await p.driver.navigate().refresh();await p.element('#sim-list');
+ assert.equal(await (await p.element('#sim-order')).getAttribute('value'),'');
+ assert.deepEqual(await filteredSimulationIds(p),before.items.map(i=>i.id));assert.deepEqual(await savedItems(p),before);
+});
+
+scenario('ordem por resina usa entradas salvas e acompanha atualizacao confirmada',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Primeira QA',10);await clickSave(p);
+ await prepareProject(p,'Segunda QA',20);await clickSave(p);
+ const before=await savedItems(p),[second,first]=before.items;
+ await p.select('#sim-order','mass-asc');assert.deepEqual(await filteredSimulationIds(p),[first.id,second.id]);
+ await prepareProject(p,'Rascunho QA',5);const fields=await currentCalculation(p);await watchRefreshWrites(p);
+ assert.deepEqual(await filteredSimulationIds(p),[first.id,second.id],'editar rascunho nao recalcula registros salvos');
+ await p.click('[data-sim-update="'+second.id+'"]');
+ const cancel=await p.driver.wait(until.alertIsPresent(),10000);assert.match(await cancel.getText(),/Atualizar a simulação/);await cancel.dismiss();
+ assert.deepEqual(await savedItems(p),before);await assertRefreshReadOnly(p,fields,'Rascunho QA');
+ await p.click('[data-sim-update="'+second.id+'"]');await p.alert(/Atualizar a simulação/);await waitSaveIdle(p);
+ await p.waitText('#sim-feedback','Simulação atualizada.');
+ const after=await savedItems(p);assert.deepEqual(after,{version:1,items:[{...second,snapshot:{...second.snapshot,values:[5,10,1]}},first]});
+ assert.deepEqual(await filteredSimulationIds(p),[second.id,first.id]);
+ assert.equal(await (await p.element('#sim-order')).getAttribute('value'),'mass-asc');
+ assert.deepEqual(await currentCalculation(p),fields);assert.equal(await (await p.element('#sim-name')).getAttribute('value'),'Rascunho QA');
+ assert.equal(await p.driver.executeScript('return window.__qaRefreshWrites.length'),1);
+ await p.driver.navigate().refresh();await p.element('#sim-list');assert.deepEqual(await savedItems(p),after);
+});

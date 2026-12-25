@@ -294,7 +294,16 @@
     var visible=simulations.filter(function(item){
       return (!mode||item.snapshot.mode===mode)&&(!shape||item.snapshot.shape===shape)&&(!unit||item.snapshot.unit===unit)&&(!query||simulationSearch(item.name).includes(query));
     });
-    if($('sim-order')&&$('sim-order').value==='name')visible.sort(function(a,b){return a.name.localeCompare(b.name,'pt-BR',{sensitivity:'base',numeric:true});});
+    var order=$('sim-order')?$('sim-order').value:'';
+    if(order==='name')visible.sort(function(a,b){return a.name.localeCompare(b.name,'pt-BR',{sensitivity:'base',numeric:true});});
+    else if(order==='mass-asc'||order==='mass-desc')visible.sort(function(a,b){
+      // Somente simulações de uso têm a mesma grandeza calculada em kg.
+      if(a.snapshot.mode!==b.snapshot.mode)return a.snapshot.mode==='uso'?-1:1;
+      if(a.snapshot.mode!=='uso')return 0;
+      var first=a.snapshot,second=b.snapshot;
+      var difference=mass(first.shape,first.values,first.density)-mass(second.shape,second.values,second.density);
+      return order==='mass-asc'?difference:-difference;
+    });
     return visible;
   }
   function renderSaved(keepComparison){
