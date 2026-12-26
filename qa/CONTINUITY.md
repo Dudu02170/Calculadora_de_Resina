@@ -245,3 +245,12 @@ A lista oferece menor/maior quantidade de resina para simulações de uso, recal
 Aceitação: dois Selenium novos (133 previstos, 131 anteriores e asserções intactos) cobrem diferentes formatos, empates, componentes, interseção, nomes literais, comparação/campos preservados, JSON na ordem visível, ausência de escritas de consulta, atualização cancelada/confirmada e recarga. Sintaxe e consulta/função mass reais com DOM mínimo aprovadas localmente; conferir resultado integral/logs no Actions/PR #2.
 
 Limites: usa Number e precisão existentes para ordenar entradas salvas, sem recomendação física ou garantia de estoque. Não muda fórmulas, snapshots, protocolo, suporte, dependências ou sincronização. Chrome/Storage/download reais em origem isolada, sem backend Java, Tray/checkout, outros navegadores, produção ou serviços externos. Branch feat/simulacoes-salvas para qa/test-automation, PR #2 dependente do #1 aberto, fora da main.
+
+
+## 26/12/2026 — Ordenar nomes de Z–A
+
+A lista salva oferece Nome (Z–A), usando a mesma comparação pt-BR, sem diferenciar acentos/caixa e com números naturais de A–Z. Empates conservam a ordem salva; não inverte um array pronto, o que inverteria empates. Combina filtros e exportação visível. Limpar filtros mantém a ordenação; recarga retorna à ordem salva. Não modifica registros, comparação ou cálculo atual.
+
+Aceitação: um Selenium novo cobre nomes com números, empates, marcação literal, filtros combinados/vazio/limpeza/foco, JSON na ordem visível, comparação/campos/Storage intactos e recarga; 134 previstos com os 133 anteriores preservados. Sintaxe e sonda local da comparação numérica/estável aprovadas; conferir Actions/logs no PR #2 antes de declarar regressão aprovada.
+
+Limites: Chrome/Storage/download isolados e dados fictícios; sem backend Java, Tray/checkout, outros navegadores ou serviço novo. Não muda fórmulas/snapshots/dependências. Branch feat/simulacoes-salvas para qa/test-automation, dependente do PR #1 aberto; fora da main.

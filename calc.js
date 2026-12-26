@@ -295,7 +295,7 @@
       return (!mode||item.snapshot.mode===mode)&&(!shape||item.snapshot.shape===shape)&&(!unit||item.snapshot.unit===unit)&&(!query||simulationSearch(item.name).includes(query));
     });
     var order=$('sim-order')?$('sim-order').value:'';
-    if(order==='name')visible.sort(function(a,b){return a.name.localeCompare(b.name,'pt-BR',{sensitivity:'base',numeric:true});});
+    if(order==='name'||order==='name-desc')visible.sort(function(a,b){return a.name.localeCompare(b.name,'pt-BR',{sensitivity:'base',numeric:true})*(order==='name-desc'?-1:1);});
     else if(order==='mass-asc'||order==='mass-desc')visible.sort(function(a,b){
       // Somente simulações de uso têm a mesma grandeza calculada em kg.
       if(a.snapshot.mode!==b.snapshot.mode)return a.snapshot.mode==='uso'?-1:1;

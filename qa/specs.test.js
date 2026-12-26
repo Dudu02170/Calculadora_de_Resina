@@ -2012,3 +2012,33 @@ scenario('ordem por resina usa entradas salvas e acompanha atualizacao confirmad
  assert.equal(await p.driver.executeScript('return window.__qaRefreshWrites.length'),1);
  await p.driver.navigate().refresh();await p.element('#sim-list');assert.deepEqual(await savedItems(p),after);
 });
+
+scenario('nome Z A usa ordem numerica estavel combina filtros e exporta a ordem visivel',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Árvore 2 QA',10);await clickSave(p);
+ await prepareProject(p,'Árvore 10 QA',20);await clickSave(p);
+ await prepareProject(p,'Árvore 10 QA',30);await clickSave(p);
+ await prepareProject(p,'Zebra <b>QA</b>',40);await clickSave(p);
+ const before=await savedItems(p),[zebra,tie,ten,two]=before.items;
+ await chooseComparison(p,two.id,ten.id);const comparison=await comparisonRows(p),fields=await currentCalculation(p);
+ await watchRefreshWrites(p);await p.select('#sim-order','name-desc');
+ assert.deepEqual(await filteredSimulationIds(p),[zebra.id,tie.id,ten.id,two.id]);
+ await p.select('#sim-order','name');
+ assert.deepEqual(await filteredSimulationIds(p),[two.id,tie.id,ten.id,zebra.id]);
+ await p.select('#sim-order','name-desc');await p.fill('#sim-search','arvore');
+ await p.select('#sim-mode','uso');await p.select('#sim-shape','calc-shape-rc');
+ assert.deepEqual(await filteredSimulationIds(p),[tie.id,ten.id,two.id]);
+ await p.fill('#sim-search','sem correspondencia QA');assert.deepEqual(await filteredSimulationIds(p),[]);
+ await p.click('#sim-clear-filters');
+ assert.equal(await (await p.element('#sim-order')).getAttribute('value'),'name-desc');
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'sim-search');
+ assert.deepEqual(await filteredSimulationIds(p),[zebra.id,tie.id,ten.id,two.id]);
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#sim-list strong b").length'),0);
+ await p.click('#sim-export-visible');
+ const exported=await p.driver.wait(async()=>{try{return JSON.parse(await readFile(join(p.downloadDir,'simulacoes-visiveis-resina.json'),'utf8'));}catch{return false;}},10000);
+ assert.deepEqual(exported,{version:1,items:[zebra,tie,ten,two]});
+ assert.deepEqual(await comparisonRows(p),comparison);assert.deepEqual(await savedItems(p),before);
+ await assertRefreshReadOnly(p,fields,'Zebra <b>QA</b>');
+ await p.driver.navigate().refresh();await p.element('#sim-list');
+ assert.equal(await (await p.element('#sim-order')).getAttribute('value'),'');
+ assert.deepEqual(await filteredSimulationIds(p),before.items.map(i=>i.id));assert.deepEqual(await savedItems(p),before);
+});
