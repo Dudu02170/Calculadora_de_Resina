@@ -2042,3 +2042,18 @@ scenario('nome Z A usa ordem numerica estavel combina filtros e exporta a ordem 
  assert.equal(await (await p.element('#sim-order')).getAttribute('value'),'');
  assert.deepEqual(await filteredSimulationIds(p),before.items.map(i=>i.id));assert.deepEqual(await savedItems(p),before);
 });
+
+scenario('nome sugerido da copia nao corta emoji no limite e preserva original e calculo',async p=>{
+ await p.open('/calc.html');const name='A'.repeat(50)+'😊';
+ await prepareProject(p,name,10);await clickSave(p);
+ const before=await savedItems(p),original=before.items[0],fields=await currentCalculation(p);
+ await p.click('[data-sim-duplicate="'+original.id+'"]');
+ await p.alert(/Nome da cópia/);await waitSaveIdle(p);await p.waitText('#sim-feedback','Simulação duplicada.');
+ const after=await savedItems(p);
+ assert.equal(after.items.length,2);
+ assert.equal(after.items[0].name,'Cópia de '+'A'.repeat(50));
+ assert.deepEqual(after.items[0].snapshot,original.snapshot);
+ assert.deepEqual(after.items[1],original);assert.notEqual(after.items[0].id,original.id);
+ assert.deepEqual(await currentCalculation(p),fields);
+ await p.driver.navigate().refresh();await p.element('#sim-list');assert.deepEqual(await savedItems(p),after);
+});

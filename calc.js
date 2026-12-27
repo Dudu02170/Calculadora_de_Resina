@@ -466,19 +466,27 @@
     if(!confirm('Adicionar '+added+' simulação(ões) da cópia? Os registros atuais e os campos serão mantidos.')){feedback('Importação cancelada. Nenhum registro foi alterado.');return;}
     persist(next,'Cópia importada: '+added+' simulação(ões) adicionada(s). Os campos atuais foram mantidos.');
   }
+  function limitSimulationName(value){
+    var result='';
+    for(var point of value){
+      if(result.length+point.length>60)break;
+      result+=point;
+    }
+    return result;
+  }
   function saveCurrent(){
     if(saving)return;
     var s=snapshot($('calc-mode-comp').checked?'comp':'uso');
     if(!validSnapshot(s)){feedback('Preencha valores válidos antes de salvar a simulação.');return;}
     if(simulations.length>=10){feedback('Limite de 10 simulações atingido. Remova uma para salvar outra.');return;}
-    var name=$('sim-name').value.trim().slice(0,60)||(s.mode==='uso'?shapes[s.shape][0]:'Componentes A:B');
+    var name=limitSimulationName($('sim-name').value.trim())||(s.mode==='uso'?shapes[s.shape][0]:'Componentes A:B');
     var item={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),name:name,snapshot:s};
     persist([item].concat(simulations),'Simulação salva neste navegador.');
   }
   function duplicateSaved(item){
     if(saving)return;
     if(simulations.length>=10){feedback('Limite de 10 simulações atingido. Remova uma para duplicar outra.');return;}
-    var name=prompt('Nome da cópia (1 a 60 caracteres):',('Cópia de '+item.name).slice(0,60));
+    var name=prompt('Nome da cópia (1 a 60 caracteres):',limitSimulationName('Cópia de '+item.name));
     if(name===null){feedback('Duplicação cancelada. Os registros não foram alterados.');return;}
     name=name.trim();
     if(!name||name.length>60){feedback('Informe um nome de 1 a 60 caracteres. Os registros não foram alterados.');return;}

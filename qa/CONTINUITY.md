@@ -254,3 +254,10 @@ A lista salva oferece Nome (Z–A), usando a mesma comparação pt-BR, sem difer
 Aceitação: um Selenium novo cobre nomes com números, empates, marcação literal, filtros combinados/vazio/limpeza/foco, JSON na ordem visível, comparação/campos/Storage intactos e recarga; 134 previstos com os 133 anteriores preservados. Sintaxe e sonda local da comparação numérica/estável aprovadas; conferir Actions/logs no PR #2 antes de declarar regressão aprovada.
 
 Limites: Chrome/Storage/download isolados e dados fictícios; sem backend Java, Tray/checkout, outros navegadores ou serviço novo. Não muda fórmulas/snapshots/dependências. Branch feat/simulacoes-salvas para qa/test-automation, dependente do PR #1 aberto; fora da main.
+
+
+## 27/12/2026 — Corte do nome sem dividir emoji
+
+O nome sugerido Cópia de + nome era cortado com slice(0,60), podendo separar um par UTF-16. Reproduzido com nome válido de 50 letras + emoji: sugestão terminava em D83D isolado. Agora o corte percorre pontos de código e para antes de exceder 60 unidades UTF-16. O mesmo helper atende o corte do nome ao salvar. Não repara strings já malformadas nem redefine o limite, os registros ou as validações de renomeação/importação.
+
+Aceitação: um Selenium novo duplica pelo diálogo nativo aceitando a sugestão, verifica nome sem unidade isolada, snapshot/original/cálculo preservados e recarga; os 134 anteriores permanecem, 135 previstos. Sintaxe e reprodução local do corte aprovadas; conferir Actions/logs no PR #2. Chrome isolado, sem backend Java, Tray/checkout, migração, dependência ou serviço novo. Branch feat/simulacoes-salvas para qa/test-automation, PR #1 aberto; fora da main.
