@@ -261,3 +261,10 @@ Limites: Chrome/Storage/download isolados e dados fictícios; sem backend Java, 
 O nome sugerido Cópia de + nome era cortado com slice(0,60), podendo separar um par UTF-16. Reproduzido com nome válido de 50 letras + emoji: sugestão terminava em D83D isolado. Agora o corte percorre pontos de código e para antes de exceder 60 unidades UTF-16. O mesmo helper atende o corte do nome ao salvar. Não repara strings já malformadas nem redefine o limite, os registros ou as validações de renomeação/importação.
 
 Aceitação: um Selenium novo duplica pelo diálogo nativo aceitando a sugestão, verifica nome sem unidade isolada, snapshot/original/cálculo preservados e recarga; os 134 anteriores permanecem, 135 previstos. Sintaxe e reprodução local do corte aprovadas; conferir Actions/logs no PR #2. Chrome isolado, sem backend Java, Tray/checkout, migração, dependência ou serviço novo. Branch feat/simulacoes-salvas para qa/test-automation, PR #1 aberto; fora da main.
+
+
+## 28/12/2026 — Novos nomes sem conteúdo
+
+Criação, renomeação e duplicação recusam nomes compostos só por espaços, controles, formatação ou Unicode ignorável. trim aceitava U+200B/U+FE0F/U+3164. Nome vazio ao criar mantém o título padrão existente. Nomes com conteúdo ficam literais; limite/corte anteriores preservados. Não altera registros antigos ou o parser de importação.
+
+Aceitação: um Selenium novo cobre três invisíveis nas três ações sem escritas e recuperação com nome literal incluindo emoji/ignorável, snapshot/original e recarga preservados. Os 135 anteriores permanecem; 136 previstos. Sintaxe e reprodução local aprovadas; conferir Actions/logs no PR #2. Chrome/Storage isolados, sem backend Java, Tray/checkout, migração ou dependência nova. Branch feat/simulacoes-salvas para qa/test-automation, PR #1 aberto; fora da main.

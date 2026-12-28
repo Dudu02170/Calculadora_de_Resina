@@ -2057,3 +2057,23 @@ scenario('nome sugerido da copia nao corta emoji no limite e preserva original e
  assert.deepEqual(await currentCalculation(p),fields);
  await p.driver.navigate().refresh();await p.element('#sim-list');assert.deepEqual(await savedItems(p),after);
 });
+
+scenario('nomes apenas invisiveis nao criam renomeiam ou duplicam e nome literal recupera',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Original QA',10);await clickSave(p);
+ const before=await savedItems(p),original=before.items[0];await watchRefreshWrites(p);
+ for(const name of ['\u200B','\uFE0F','\u3164']){
+  await p.fill('#sim-name',name);await p.click('#save-sim');
+  await p.waitText('#sim-feedback','Informe um nome de 1 a 60');
+  assert.deepEqual(await savedItems(p),before);
+  await p.click('[data-sim-rename="'+original.id+'"]');await p.alert(/Novo nome/,name);
+  await p.waitText('#sim-feedback','Informe um nome de 1 a 60');assert.deepEqual(await savedItems(p),before);
+  await p.click('[data-sim-duplicate="'+original.id+'"]');await p.alert(/Nome da cópia/,name);
+  await p.waitText('#sim-feedback','Informe um nome de 1 a 60');assert.deepEqual(await savedItems(p),before);
+ }
+ assert.deepEqual(await p.driver.executeScript('return window.__qaRefreshWrites'),[]);
+ const name='Café ☕️ QA\u200B';await p.fill('#sim-name',name);await clickSave(p);
+ const after=await savedItems(p);assert.equal(after.items[0].name,name);assert.deepEqual(after.items[1],original);
+ assert.deepEqual(after.items[0].snapshot,original.snapshot);
+ assert.equal(await p.driver.executeScript('return window.__qaRefreshWrites.length'),1);
+ await p.driver.navigate().refresh();await p.element('#sim-list');assert.deepEqual(await savedItems(p),after);
+});

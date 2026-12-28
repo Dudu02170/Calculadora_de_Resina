@@ -466,6 +466,9 @@
     if(!confirm('Adicionar '+added+' simulação(ões) da cópia? Os registros atuais e os campos serão mantidos.')){feedback('Importação cancelada. Nenhum registro foi alterado.');return;}
     persist(next,'Cópia importada: '+added+' simulação(ões) adicionada(s). Os campos atuais foram mantidos.');
   }
+  function simulationNameHasContent(value){
+    return /[^\s\p{Cf}\p{Cc}\p{Default_Ignorable_Code_Point}]/u.test(value);
+  }
   function limitSimulationName(value){
     var result='';
     for(var point of value){
@@ -480,6 +483,7 @@
     if(!validSnapshot(s)){feedback('Preencha valores válidos antes de salvar a simulação.');return;}
     if(simulations.length>=10){feedback('Limite de 10 simulações atingido. Remova uma para salvar outra.');return;}
     var name=limitSimulationName($('sim-name').value.trim())||(s.mode==='uso'?shapes[s.shape][0]:'Componentes A:B');
+    if(!simulationNameHasContent(name)){feedback('Informe um nome de 1 a 60 caracteres. Os registros não foram alterados.');return;}
     var item={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),name:name,snapshot:s};
     persist([item].concat(simulations),'Simulação salva neste navegador.');
   }
@@ -489,7 +493,7 @@
     var name=prompt('Nome da cópia (1 a 60 caracteres):',limitSimulationName('Cópia de '+item.name));
     if(name===null){feedback('Duplicação cancelada. Os registros não foram alterados.');return;}
     name=name.trim();
-    if(!name||name.length>60){feedback('Informe um nome de 1 a 60 caracteres. Os registros não foram alterados.');return;}
+    if(!simulationNameHasContent(name)||name.length>60){feedback('Informe um nome de 1 a 60 caracteres. Os registros não foram alterados.');return;}
     var copy=copyItem(item),base=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),id=base,index=1;
     while(simulations.some(function(current){return current.id===id;}))id=base+'-'+index++;
     copy.id=id;copy.name=name;
@@ -509,7 +513,7 @@
     var name=prompt('Novo nome da simulação (1 a 60 caracteres):',item.name);
     if(name===null){feedback('Renomeação cancelada. Os registros não foram alterados.');return;}
     name=name.trim();
-    if(!name||name.length>60){feedback('Informe um nome de 1 a 60 caracteres. Os registros não foram alterados.');return;}
+    if(!simulationNameHasContent(name)||name.length>60){feedback('Informe um nome de 1 a 60 caracteres. Os registros não foram alterados.');return;}
     if(name===item.name){feedback('Nome mantido. Os registros não foram alterados.');return;}
     persist(simulations.map(function(current){return current.id===item.id?{id:current.id,name:name,snapshot:current.snapshot}:current;}),'Simulação renomeada. Os campos atuais foram mantidos.');
   }
