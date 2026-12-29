@@ -393,16 +393,17 @@
   }
   function exportSaved(){
     if(saving)return;
-    var url;
+    var url,link;
     try{
       var raw=localStorage.getItem(storageKey);
       if(raw===null){feedback('Não há dados armazenados para baixar.');return;}
       url=URL.createObjectURL(new Blob([raw],{type:'application/json;charset=utf-8'}));
-      var link=document.createElement('a');link.href=url;link.download='simulacoes-resina.json';link.hidden=true;
-      document.body.appendChild(link);link.click();link.remove();
+      link=document.createElement('a');link.href=url;link.download='simulacoes-resina.json';link.hidden=true;
+      document.body.appendChild(link);link.click();
       setTimeout(function(){URL.revokeObjectURL(url);},1000);
       feedback('Download solicitado. Guarde a cópia antes de reiniciar uma lista inválida.');
     }catch(error){if(url)URL.revokeObjectURL(url);feedback('Não foi possível baixar a cópia neste navegador. Os dados não foram alterados.');}
+    finally{if(link)link.remove();}
   }
   function exportSimulation(item){
     exportSimulationList([item],'simulacao-resina.json',

@@ -268,3 +268,12 @@ Aceitação: um Selenium novo duplica pelo diálogo nativo aceitando a sugestão
 Criação, renomeação e duplicação recusam nomes compostos só por espaços, controles, formatação ou Unicode ignorável. trim aceitava U+200B/U+FE0F/U+3164. Nome vazio ao criar mantém o título padrão existente. Nomes com conteúdo ficam literais; limite/corte anteriores preservados. Não altera registros antigos ou o parser de importação.
 
 Aceitação: um Selenium novo cobre três invisíveis nas três ações sem escritas e recuperação com nome literal incluindo emoji/ignorável, snapshot/original e recarga preservados. Os 135 anteriores permanecem; 136 previstos. Sintaxe e reprodução local aprovadas; conferir Actions/logs no PR #2. Chrome/Storage isolados, sem backend Java, Tray/checkout, migração ou dependência nova. Branch feat/simulacoes-salvas para qa/test-automation, PR #1 aberto; fora da main.
+
+
+## 29/12/2026 — Limpeza após falha no início da cópia local
+
+exportSaved removia o link oculto só depois de click; se o clique lançasse erro, revogava a URL e mantinha o elemento anexado. Reproduzido no método real com DOM mínimo: um link restante antes e nenhum depois. A remoção passa a finally, cobrindo sucesso/falha, sem alterar o conteúdo bruto da cópia, inclusive lista inválida, a leitura do Storage ou as mensagens existentes. As outras exportações já têm sua própria limpeza.
+
+Aceitação: dois Selenium novos para lista válida/inválida, 138 previstos com os 136 anteriores intactos. Duas falhas injetadas por caso conferem zero links restantes, uma revogação por tentativa, rascunho/filtros/comparação/controles e Storage sem alterações; retry com download real preserva exatamente o texto bruto. Sintaxe e sonda local do método real; conferir regressão integral e logs no Actions/PR #2.
+
+Limites: falha no clique é controlada explicitamente, sem alegar bloqueio real do navegador. Chrome/Storage/download em origem isolada, sem backend Java, Tray/checkout, migração, dependência nova ou serviço externo. Não repara a cópia inválida. Branch feat/simulacoes-salvas para qa/test-automation, dependente do PR #1 aberto; fora da main.

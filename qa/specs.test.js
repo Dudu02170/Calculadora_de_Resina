@@ -2077,3 +2077,42 @@ scenario('nomes apenas invisiveis nao criam renomeiam ou duplicam e nome literal
  assert.equal(await p.driver.executeScript('return window.__qaRefreshWrites.length'),1);
  await p.driver.navigate().refresh();await p.element('#sim-list');assert.deepEqual(await savedItems(p),after);
 });
+
+for(const state of ['valida','invalida'])scenario('falha ao iniciar copia local '+state+' remove link e permite novo download sem alterar dados',async p=>{
+ await p.open('/calc.html');
+ if(state==='valida'){
+  await prepareProject(p,'Primeira QA',10);await clickSave(p);
+  await prepareProject(p,'Segunda QA',20);await clickSave(p);
+  const [second,first]=(await savedItems(p)).items;await chooseComparison(p,first.id,second.id);
+  await p.fill('#sim-search','primeira');await p.select('#sim-order','name-desc');
+ }else{
+  await p.driver.executeScript('localStorage.setItem(arguments[0],arguments[1]);localStorage.setItem("qa-other","Preservar QA")',storageKey,'{copia invalida QA\\n');
+  await p.driver.navigate().refresh();await p.waitText('#sim-feedback','Os dados armazenados não foram alterados');
+ }
+ await prepareProject(p,'Rascunho QA',30);
+ const fields=await currentCalculation(p),rows=await comparisonRows(p);
+ const allStorage=()=>p.driver.executeScript('return {...localStorage}');
+ const controls=()=>p.driver.executeScript('return Object.fromEntries(["sim-search","sim-mode","sim-shape","sim-unit","sim-order","compare-first","compare-second"].map(id=>[id,document.getElementById(id).value]).concat([["resetHidden",document.getElementById("sim-reset").hidden]]))');
+ const before=await allStorage(),beforeControls=await controls(),raw=before[storageKey];await watchRefreshWrites(p);
+ await p.driver.executeScript(`
+  window.__qaCopyAnchorClick=HTMLAnchorElement.prototype.click;
+  window.__qaCopyRevoke=URL.revokeObjectURL;window.__qaCopyRevoked=[];
+  URL.revokeObjectURL=function(url){window.__qaCopyRevoked.push(url);return window.__qaCopyRevoke.call(this,url);};
+  HTMLAnchorElement.prototype.click=function(){if(this.download==="simulacoes-resina.json")throw Error("QA inicio de download bloqueado");return window.__qaCopyAnchorClick.call(this);};
+ `);
+ try{
+  for(let attempt=0;attempt<2;attempt++){
+   await p.click('#sim-export');await p.waitText('#sim-feedback','Não foi possível baixar a cópia neste navegador.');
+   assert.equal(await p.driver.executeScript('return document.querySelectorAll("a[download]").length'),0);
+   assert.equal(await p.driver.executeScript('return window.__qaCopyRevoked.length'),attempt+1);
+   assert.deepEqual(await allStorage(),before);assert.deepEqual(await controls(),beforeControls);
+   assert.deepEqual(await comparisonRows(p),rows);await assertRefreshReadOnly(p,fields,'Rascunho QA');
+  }
+ }finally{
+  await p.driver.executeScript('HTMLAnchorElement.prototype.click=window.__qaCopyAnchorClick;URL.revokeObjectURL=window.__qaCopyRevoke;');
+ }
+ const file=await downloadCopy(p,raw);assert.equal(await readFile(file,'utf8'),raw);
+   assert.equal(await p.driver.executeScript('return document.querySelectorAll("a[download]").length'),0);
+ assert.deepEqual(await allStorage(),before);assert.deepEqual(await controls(),beforeControls);
+ assert.deepEqual(await comparisonRows(p),rows);await assertRefreshReadOnly(p,fields,'Rascunho QA');
+});
