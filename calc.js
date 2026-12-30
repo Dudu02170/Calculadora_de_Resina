@@ -468,7 +468,16 @@
     persist(next,'Cópia importada: '+added+' simulação(ões) adicionada(s). Os campos atuais foram mantidos.');
   }
   function simulationNameHasContent(value){
-    return /[^\s\p{Cf}\p{Cc}\p{Default_Ignorable_Code_Point}]/u.test(value);
+    if(!/[^\s\p{Cf}\p{Cc}\p{Default_Ignorable_Code_Point}]/u.test(value))return false;
+    // Uma cópia UTF-8 não deve reparar silenciosamente um nome novo.
+    for(var index=0;index<value.length;index++){
+      var unit=value.charCodeAt(index);
+      if(unit>=0xD800&&unit<=0xDBFF){
+        var next=value.charCodeAt(++index);
+        if(!(next>=0xDC00&&next<=0xDFFF))return false;
+      }else if(unit>=0xDC00&&unit<=0xDFFF)return false;
+    }
+    return true;
   }
   function limitSimulationName(value){
     var result='';

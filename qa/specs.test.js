@@ -2116,3 +2116,31 @@ for(const state of ['valida','invalida'])scenario('falha ao iniciar copia local 
  assert.deepEqual(await allStorage(),before);assert.deepEqual(await controls(),beforeControls);
  assert.deepEqual(await comparisonRows(p),rows);await assertRefreshReadOnly(p,fields,'Rascunho QA');
 });
+
+scenario('nomes UTF16 incompletos nao criam renomeiam ou duplicam simulacoes',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Original Unicode QA',10);await clickSave(p);
+ const before=await savedItems(p),original=before.items[0],fields=await currentCalculation(p);
+ await watchRefreshWrites(p);
+ await p.driver.executeScript('window.__qaUnicodePrompt=window.prompt;');
+ try{
+  for(const unit of [0xD800,0xDC00]){
+   await p.driver.executeScript('window.__qaInvalidName="QA"+String.fromCharCode(arguments[0]);document.getElementById("sim-name").value=window.__qaInvalidName;',unit);
+   await p.click('#save-sim');await p.waitText('#sim-feedback','Informe um nome de 1 a 60');
+   assert.deepEqual(await savedItems(p),before);
+   // Retorno malformado controlado: WebDriver nao transporta surrogates isolados.
+   await p.driver.executeScript('window.prompt=()=>window.__qaInvalidName;');
+   for(const action of ['rename','duplicate']){
+    await p.click('[data-sim-'+action+'="'+original.id+'"]');
+    await p.waitText('#sim-feedback','Informe um nome de 1 a 60');
+    assert.deepEqual(await savedItems(p),before);
+   }
+  }
+  assert.deepEqual(await p.driver.executeScript('return window.__qaRefreshWrites'),[]);
+  assert.deepEqual(await currentCalculation(p),fields);
+ }finally{await p.driver.executeScript('window.prompt=window.__qaUnicodePrompt;');}
+ const name='Café � Unicode QA';await p.fill('#sim-name',name);await clickSave(p);
+ const after=await savedItems(p);assert.equal(after.items[0].name,name);
+ assert.deepEqual(after.items[0].snapshot,original.snapshot);assert.deepEqual(after.items[1],original);
+ assert.equal(await p.driver.executeScript('return window.__qaRefreshWrites.length'),1);
+ await p.driver.navigate().refresh();await p.element('#sim-list');assert.deepEqual(await savedItems(p),after);
+});

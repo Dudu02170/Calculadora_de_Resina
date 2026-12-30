@@ -277,3 +277,12 @@ exportSaved removia o link oculto só depois de click; se o clique lançasse err
 Aceitação: dois Selenium novos para lista válida/inválida, 138 previstos com os 136 anteriores intactos. Duas falhas injetadas por caso conferem zero links restantes, uma revogação por tentativa, rascunho/filtros/comparação/controles e Storage sem alterações; retry com download real preserva exatamente o texto bruto. Sintaxe e sonda local do método real; conferir regressão integral e logs no Actions/PR #2.
 
 Limites: falha no clique é controlada explicitamente, sem alegar bloqueio real do navegador. Chrome/Storage/download em origem isolada, sem backend Java, Tray/checkout, migração, dependência nova ou serviço externo. Não repara a cópia inválida. Branch feat/simulacoes-salvas para qa/test-automation, dependente do PR #1 aberto; fora da main.
+
+
+## 30/12/2026 — Novos nomes com UTF-16 incompleto
+
+A validação compartilhada de criação/renomeação/duplicação recusa surrogates isolados: eram aceitos e mudavam para U+FFFD ao codificar cópia UTF-8. Não repara texto, altera registros antigos/importação, limite, fórmulas ou snapshots. Pares completos e U+FFFD literal continuam válidos.
+
+Aceitação: um Selenium novo verifica seis recusas nas três ações sem escritas, registros/cálculo preservados e recuperação literal com persistência/recarga. Retorno de prompt malformado é controlado explicitamente, pois WebDriver não transporta surrogates isolados; ações passam pelos handlers reais. Os 138 cenários anteriores permanecem, 139 previstos. Sintaxe aprovada; sonda local reproduziu quatro aceitações com perda em UTF-8 e conferiu quatro recusas/quatro positivos. Conferir Actions/logs.
+
+Chrome/Storage isolados, sem backend Java, Tray/checkout, outros navegadores, migração, serviço ou dependência nova. Branch feat/simulacoes-salvas para qa/test-automation, PR #2 depende do #1 aberto; fora da main.
