@@ -286,3 +286,12 @@ A validação compartilhada de criação/renomeação/duplicação recusa surrog
 Aceitação: um Selenium novo verifica seis recusas nas três ações sem escritas, registros/cálculo preservados e recuperação literal com persistência/recarga. Retorno de prompt malformado é controlado explicitamente, pois WebDriver não transporta surrogates isolados; ações passam pelos handlers reais. Os 138 cenários anteriores permanecem, 139 previstos. Sintaxe aprovada; sonda local reproduziu quatro aceitações com perda em UTF-8 e conferiu quatro recusas/quatro positivos. Conferir Actions/logs.
 
 Chrome/Storage isolados, sem backend Java, Tray/checkout, outros navegadores, migração, serviço ou dependência nova. Branch feat/simulacoes-salvas para qa/test-automation, PR #2 depende do #1 aberto; fora da main.
+
+
+## 31/12/2026 — Colisão de IDs ao criar simulação
+
+saveCurrent não verificava se o ID gerado já existia; repetir relógio/aleatoriedade produzia IDs duplicados e uma lista recusada pelo parser na recarga. newSimulationId compartilha a resolução por sufixo já usada na duplicação. Mantém nomes, snapshots, limite e formato; não repara listas antigas inválidas nem garante exclusão mútua entre abas.
+
+Aceitação: um Selenium novo controla Date.now/Math.random explicitamente, cria três simulações, duplica a terceira, confere quatro IDs únicos com sufixos, dados anteriores/cálculo preservados, quatro escritas e lista legível após recarga. Os 139 anteriores e asserções intactos; 140 previstos. Sintaxe e sonda local de colisão/quatro IDs aprovadas; conferir Actions/logs.
+
+Chrome/Storage isolados e dados fictícios, sem backend Java, Tray/checkout, migração, serviço ou dependência nova. Branch feat/simulacoes-salvas para qa/test-automation, PR #2 depende do #1 aberto; fora da main.

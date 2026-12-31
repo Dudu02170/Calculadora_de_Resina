@@ -2144,3 +2144,27 @@ scenario('nomes UTF16 incompletos nao criam renomeiam ou duplicam simulacoes',as
  assert.equal(await p.driver.executeScript('return window.__qaRefreshWrites.length'),1);
  await p.driver.navigate().refresh();await p.element('#sim-list');assert.deepEqual(await savedItems(p),after);
 });
+
+scenario('criacao resolve IDs repetidos sem invalidar lista e duplicacao compartilha protecao',async p=>{
+ await p.open('/calc.html');await watchRefreshWrites(p);
+ await p.driver.executeScript('window.__qaCollisionNow=Date.now;window.__qaCollisionRandom=Math.random;Date.now=()=>1700000000000;Math.random=()=>0.25;');
+ let after;
+ try{
+  await prepareProject(p,'Colisao 1 QA',10);await clickSave(p);const first=(await savedItems(p)).items[0];
+  await prepareProject(p,'Colisao 2 QA',20);await clickSave(p);const second=(await savedItems(p)).items[0];
+  assert.equal(second.id,first.id+'-1');
+  await prepareProject(p,'Colisao 3 QA',30);await clickSave(p);
+  const before=await savedItems(p),third=before.items[0],fields=await currentCalculation(p);
+  assert.equal(third.id,first.id+'-2');assert.deepEqual(before.items.slice(1),[second,first]);
+  await p.click('[data-sim-duplicate="'+third.id+'"]');await p.alert(/Nome da cópia/);await waitSaveIdle(p);
+  after=await savedItems(p);
+  assert.equal(after.items[0].id,first.id+'-3');assert.deepEqual(after.items[0].snapshot,third.snapshot);
+  assert.deepEqual(after.items.slice(1),before.items);
+  assert.equal(new Set(after.items.map(i=>i.id)).size,4);
+  assert.deepEqual(await currentCalculation(p),fields);
+  assert.equal(await p.driver.executeScript('return window.__qaRefreshWrites.length'),4);
+ }finally{await p.driver.executeScript('Date.now=window.__qaCollisionNow;Math.random=window.__qaCollisionRandom;');}
+ await p.driver.navigate().refresh();await p.element('#sim-list');
+ assert.deepEqual(await savedItems(p),after);
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#sim-list > li strong").length'),4);
+});

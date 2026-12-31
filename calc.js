@@ -487,6 +487,11 @@
     }
     return result;
   }
+  function newSimulationId(){
+    var base=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),id=base,index=1;
+    while(simulations.some(function(current){return current.id===id;}))id=base+'-'+index++;
+    return id;
+  }
   function saveCurrent(){
     if(saving)return;
     var s=snapshot($('calc-mode-comp').checked?'comp':'uso');
@@ -494,7 +499,7 @@
     if(simulations.length>=10){feedback('Limite de 10 simulações atingido. Remova uma para salvar outra.');return;}
     var name=limitSimulationName($('sim-name').value.trim())||(s.mode==='uso'?shapes[s.shape][0]:'Componentes A:B');
     if(!simulationNameHasContent(name)){feedback('Informe um nome de 1 a 60 caracteres. Os registros não foram alterados.');return;}
-    var item={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),name:name,snapshot:s};
+    var item={id:newSimulationId(),name:name,snapshot:s};
     persist([item].concat(simulations),'Simulação salva neste navegador.');
   }
   function duplicateSaved(item){
@@ -504,9 +509,8 @@
     if(name===null){feedback('Duplicação cancelada. Os registros não foram alterados.');return;}
     name=name.trim();
     if(!simulationNameHasContent(name)||name.length>60){feedback('Informe um nome de 1 a 60 caracteres. Os registros não foram alterados.');return;}
-    var copy=copyItem(item),base=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),id=base,index=1;
-    while(simulations.some(function(current){return current.id===id;}))id=base+'-'+index++;
-    copy.id=id;copy.name=name;
+    var copy=copyItem(item);
+    copy.id=newSimulationId();copy.name=name;
     persist([copy].concat(simulations),'Simulação duplicada. Os campos atuais e o registro original foram mantidos.');
   }
   function updateSaved(item){
