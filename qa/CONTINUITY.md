@@ -295,3 +295,12 @@ saveCurrent não verificava se o ID gerado já existia; repetir relógio/aleator
 Aceitação: um Selenium novo controla Date.now/Math.random explicitamente, cria três simulações, duplica a terceira, confere quatro IDs únicos com sufixos, dados anteriores/cálculo preservados, quatro escritas e lista legível após recarga. Os 139 anteriores e asserções intactos; 140 previstos. Sintaxe e sonda local de colisão/quatro IDs aprovadas; conferir Actions/logs.
 
 Chrome/Storage isolados e dados fictícios, sem backend Java, Tray/checkout, migração, serviço ou dependência nova. Branch feat/simulacoes-salvas para qa/test-automation, PR #2 depende do #1 aberto; fora da main.
+
+
+## 01/01/2027 — Cancelar importação durante a leitura
+
+Cancelar importação aparece somente enquanto o arquivo é lido. A ação invalida a tentativa, limpa o campo de arquivo e libera os controles/foco sem alterar simulações, comparação ou cálculo atual. A leitura física pode terminar depois; seu sucesso/erro não publica diagnóstico, abre confirmação, grava ou encerra uma importação mais recente. A confirmação e gravação continuam explícitas na tentativa atual, com limites/conflitos/protocolo anteriores preservados.
+
+Aceitação: três Selenium novos cobrem cancelamento por teclado, estado/foco/controles/comparação preservados e nova gravação enquanto a leitura antiga termina ou rejeita; duas importações retidas com arquivos físicos distintos verificam que a antiga não libera os controles/campo da atual, e só a nova confirma, grava uma vez e persiste após recarga. File.text é retido explicitamente nos testes. Os 140 anteriores e asserções permanecem; 143 previstos. Conferir Actions/logs no PR #2.
+
+Limites: cancela a publicação nesta página, sem abortar fisicamente File.text nem cancelar gravação já iniciada. Chrome/Storage/File/Web Lock isolados, dados fictícios; sem backend Java, Tray/checkout, migração, serviço/dependência nova ou envio externo. Branch feat/simulacoes-salvas para qa/test-automation, dependente do PR #1 aberto; fora da main.

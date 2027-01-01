@@ -93,7 +93,7 @@
       '<div class="calc-result-item"><span class="calc-result-label">Proporção utilizada</span><span class="calc-result-value">'+s.a+'<span class="calc-unit">:</span>'+s.b+'</span></div>';
   }
 
-  var storageKey='colmeia.resina.simulations.v1',simulations=[],readable=true,knownRaw=null,saving=false,recoveryRaw,comparisonText='',comparisonUsesCurrent=false,comparisonCopyRevision=0;
+  var storageKey='colmeia.resina.simulations.v1',simulations=[],readable=true,knownRaw=null,saving=false,readingImport=false,importSequence=0,recoveryRaw,comparisonText='',comparisonUsesCurrent=false,comparisonCopyRevision=0;
   function feedback(text){if($('sim-feedback'))$('sim-feedback').textContent=text;}
   function measurements(s){
     return s.values.map(function(value,i){return value+' '+((s.shape==='calc-shape-rcoat'&&i===2)||(s.shape==='calc-shape-ccoat'&&i===1)?'mm':'cm');}).join(' × ');
@@ -355,6 +355,7 @@
   }
   function savingState(active){
     saving=active;
+    if($('sim-import-cancel'))$('sim-import-cancel').hidden=!readingImport;
     updateComparisonOutput();
     updateSavedModeFilters();
     if($('save-sim')){$('save-sim').disabled=active;$('save-sim').textContent=active?'Salvando...':'Salvar simulação atual';}
@@ -450,9 +451,12 @@
     if(!readable){feedback('A lista atual não pôde ser lida. Confira a cópia local e reinicie a lista inválida antes de importar.');return;}
     if(!file){feedback('Escolha uma cópia JSON para importar.');return;}
     if(file.size>131072){input.value='';feedback('A cópia excede o limite de 128 KiB. Nenhum registro foi alterado.');return;}
+    var sequence=++importSequence;readingImport=true;
     savingState(true);feedback('Lendo cópia local...');
     try{
-      var data=parseSaved(await file.text()),incoming=data.items.map(copyItem),additions=[];
+      var text=await file.text();
+      if(sequence!==importSequence)return;
+      var data=parseSaved(text),incoming=data.items.map(copyItem),additions=[];
       incoming.forEach(function(item){
         var existing=simulations.find(function(current){return current.id===item.id;});
         if(existing&&JSON.stringify(copyItem(existing))!==JSON.stringify(item))throw Error('Conflito de identificação na cópia. Nenhum registro foi alterado.');
@@ -461,11 +465,22 @@
       if(simulations.length+additions.length>10)throw Error('A importação ultrapassaria o limite de 10 simulações. Nenhum registro foi alterado.');
       added=additions.length;next=additions.concat(simulations);
     }catch(error){
+      if(sequence!==importSequence)return;
       feedback(error.message==='Conflito de identificação na cópia. Nenhum registro foi alterado.'||error.message==='A importação ultrapassaria o limite de 10 simulações. Nenhum registro foi alterado.'?error.message:'Não foi possível importar: cópia inválida ou ilegível. Nenhum registro foi alterado.');return;
-    }finally{input.value='';savingState(false);}
+    }finally{
+      if(sequence===importSequence){input.value='';readingImport=false;savingState(false);}
+    }
     if(!added){feedback('Nenhuma simulação nova na cópia. Os registros atuais foram mantidos.');return;}
     if(!confirm('Adicionar '+added+' simulação(ões) da cópia? Os registros atuais e os campos serão mantidos.')){feedback('Importação cancelada. Nenhum registro foi alterado.');return;}
     persist(next,'Cópia importada: '+added+' simulação(ões) adicionada(s). Os campos atuais foram mantidos.');
+  }
+  function cancelImport(){
+    if(!readingImport)return;
+    importSequence++;readingImport=false;
+    $('sim-import-file').value='';
+    savingState(false);
+    feedback('Importação cancelada. As simulações salvas e os campos atuais foram mantidos.');
+    $('sim-import-file').focus();
   }
   function simulationNameHasContent(value){
     if(!/[^\s\p{Cf}\p{Cc}\p{Default_Ignorable_Code_Point}]/u.test(value))return false;
@@ -569,6 +584,7 @@
     if($('sim-export-visible'))$('sim-export-visible').addEventListener('click',exportVisibleSimulations);
     if($('sim-reset'))$('sim-reset').addEventListener('click',resetSaved);
     if($('sim-import'))$('sim-import').addEventListener('click',importSaved);
+    if($('sim-import-cancel'))$('sim-import-cancel').addEventListener('click',cancelImport);
     if($('compare-differences'))$('compare-differences').addEventListener('change',function(){if(!saving)clearComparison('Opção de diferenças alterada. Compare novamente.');});
     if($('compare-percentages'))$('compare-percentages').addEventListener('change',function(){if(!saving)clearComparison('Opção de variação percentual alterada. Compare novamente.');});
     if($('compare-export'))$('compare-export').addEventListener('click',exportComparison);

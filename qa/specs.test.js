@@ -2168,3 +2168,76 @@ scenario('criacao resolve IDs repetidos sem invalidar lista e duplicacao compart
  assert.deepEqual(await savedItems(p),after);
  assert.equal(await p.driver.executeScript('return document.querySelectorAll("#sim-list > li strong").length'),4);
 });
+
+
+async function selectImport01(p,name,items){
+ const path=join(p.downloadDir,name);await writeFile(path,copyPayload(items),'utf8');
+ await (await p.element('#sim-import-file')).sendKeys(path);
+}
+async function holdImportReads01(p){
+ await p.driver.executeScript('window.__qaImportText01=File.prototype.text;window.__qaImportReads01=[];File.prototype.text=function(){const file=this;return new Promise((resolve,reject)=>window.__qaImportReads01.push({name:file.name,resolve:()=>window.__qaImportText01.call(file).then(resolve,reject),reject:()=>reject(Error("QA leitura rejeitada"))}));};');
+}
+async function releaseImport01(p,index,reject=false){
+ await p.driver.executeAsyncScript('const done=arguments[arguments.length-1],entry=window.__qaImportReads01[arguments[0]];Promise.resolve(arguments[1]?entry.reject():entry.resolve()).then(()=>setTimeout(()=>done(true),0),e=>done(String(e)));',index,reject);
+}
+for(const failure of [false,true])scenario('cancelar importacao libera controles e ignora leitura antiga '+(failure?'rejeitada':'concluida'),async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Salva 1 QA',10);await clickSave(p);
+ await prepareProject(p,'Salva 2 QA',20);await clickSave(p);
+ const saved=await savedItems(p);await chooseComparison(p,saved.items[1].id,saved.items[0].id);
+ await prepareProject(p,'Rascunho cancelar QA',30);
+ await watchRefreshWrites(p);const fields=await currentCalculation(p),rows=await comparisonRows(p);
+ const selected=await comparisonSelection15(p);
+ await selectImport01(p,'cancelar-importacao-qa.json',[importItem('cancelled-import-qa','Não importar QA')]);
+ await holdImportReads01(p);
+ try{
+  await p.click('#sim-import');await p.waitText('#sim-feedback','Lendo cópia local...');
+  assert.equal(await (await p.element('#save-sim')).isEnabled(),false);
+  assert.equal(await (await p.element('#sim-import-cancel')).isEnabled(),true);
+  await (await p.element('#sim-import-cancel')).sendKeys(Key.ENTER);
+  await p.waitText('#sim-feedback','Importação cancelada. As simulações salvas e os campos atuais foram mantidos.');
+  assert.equal(await p.driver.executeScript('return document.getElementById("sim-import-cancel").hidden'),true);
+  assert.equal(await p.driver.executeScript('return document.activeElement.id'),'sim-import-file');
+  assert.equal(await (await p.element('#sim-import-file')).getAttribute('value'),'');
+  assert.equal(await (await p.element('#save-sim')).isEnabled(),true);
+  assert.deepEqual(await savedItems(p),saved);assert.deepEqual(await comparisonRows(p),rows);
+  assert.deepEqual(await comparisonSelection15(p),selected);await assertRefreshReadOnly(p,fields,'Rascunho cancelar QA');
+  await clickSave(p);await p.waitText('#sim-feedback','Simulação salva neste navegador.');
+  const after=await savedItems(p),notice=await p.text('#sim-feedback');
+  assert.equal(after.items.length,3);assert.deepEqual(after.items.slice(1),saved.items);
+  assert.equal(await p.driver.executeScript('return window.__qaRefreshWrites.length'),1);
+  await releaseImport01(p,0,failure);
+  assert.equal(await p.text('#sim-feedback'),notice);
+  assert.deepEqual(await savedItems(p),after);assert.deepEqual(await currentCalculation(p),fields);
+  assert.equal(await p.driver.executeScript('return window.__qaRefreshWrites.length'),1);
+ }finally{await p.driver.executeScript('File.prototype.text=window.__qaImportText01;');}
+});
+
+scenario('leitura cancelada nao encerra nova importacao e somente copia atual confirma gravacao',async p=>{
+ await p.open('/calc.html');await prepareProject(p,'Original QA',10);await clickSave(p);
+ await prepareProject(p,'Rascunho nova importacao QA',30);
+ const before=await savedItems(p),fields=await currentCalculation(p);
+ await watchRefreshWrites(p);await holdImportReads01(p);
+ try{
+  await selectImport01(p,'importacao-antiga-qa.json',[importItem('old-cancelled-qa','Antiga QA')]);
+  await p.click('#sim-import');await p.waitText('#sim-feedback','Lendo cópia local...');
+  await p.click('#sim-import-cancel');
+  await selectImport01(p,'importacao-atual-qa.json',[importItem('current-import-qa','Atual QA')]);
+  await p.click('#sim-import');await p.waitText('#sim-feedback','Lendo cópia local...');
+  await releaseImport01(p,0);
+  assert.equal(await p.text('#sim-feedback'),'Lendo cópia local...');
+  assert.equal(await (await p.element('#save-sim')).isEnabled(),false);
+  assert.equal(await (await p.element('#sim-import-file')).isEnabled(),false);
+  assert.equal(await (await p.element('#sim-import-cancel')).isEnabled(),true);
+  assert.match(await (await p.element('#sim-import-file')).getAttribute('value'),/importacao-atual-qa\.json$/);
+  assert.deepEqual(await savedItems(p),before);await assertRefreshReadOnly(p,fields,'Rascunho nova importacao QA');
+  // A confirmação nativa fica aberta; liberar não espera nem responde por ela.
+  await p.driver.executeScript('window.__qaImportReads01[1].resolve();');
+  await p.alert(/Adicionar 1 simulação/);await waitSaveIdle(p);await p.waitText('#sim-feedback','Cópia importada');
+  const after=await savedItems(p);
+  assert.deepEqual(after.items,[importItem('current-import-qa','Atual QA'),...before.items]);
+  assert.equal(await p.driver.executeScript('return window.__qaRefreshWrites.length'),1);
+  assert.equal(await p.driver.executeScript('return document.getElementById("sim-import-cancel").hidden'),true);
+  assert.deepEqual(await currentCalculation(p),fields);
+  await p.driver.navigate().refresh();await p.element('#sim-list');assert.deepEqual(await savedItems(p),after);
+ }finally{await p.driver.executeScript('File.prototype.text=window.__qaImportText01;');}
+});
